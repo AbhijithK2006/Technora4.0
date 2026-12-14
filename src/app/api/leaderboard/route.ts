@@ -1,24 +1,56 @@
 import { NextResponse } from "next/server";
 import { ensureLeaderboardTable } from "@/lib/neon";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const sql = await ensureLeaderboardTable();
     if (!sql) {
       return NextResponse.json(
-        { configured: false, entries: [] },
+        { configured: false, entries: [], me: null },
         { headers: { "Cache-Control": "no-store" } }
       );
     }
 
+    const { searchParams } = new URL(request.url);
+    const rawName = searchParams.get("name") ?? "";
+    const cleanName = rawName
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9 _-]/g, "")
+      .slice(0, 14);
+
     const rows = await sql`
       SELECT player_name AS name, high_score AS score
       FROM technora_scores
-      ORDER BY high_score DESC, updated_at ASC;
+      ORDER BY high_score DESC, updated_at ASC
+      LIMIT 15;
     `;
 
+    let me: { name: string; score: number; rank: number } | null = null;
+    if (cleanName) {
+      const userRows = await sql`
+        SELECT player_name AS name, high_score AS score
+        FROM technora_scores
+        WHERE player_name = ${cleanName}
+        LIMIT 1;
+      `;
+      if (userRows.length > 0) {
+        const userScore = Number(userRows[0].score);
+        const rankRows = await sql`
+          SELECT COUNT(*)::int + 1 AS rank
+          FROM technora_scores
+          WHERE high_score > ${userScore};
+        `;
+        me = {
+          name: String(userRows[0].name),
+          score: userScore,
+          rank: Number(rankRows[0]?.rank ?? 1),
+        };
+      }
+    }
+
     return NextResponse.json(
-      { configured: true, entries: rows },
+      { configured: true, entries: rows, me },
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (err) {
@@ -106,15 +138,22 @@ export async function POST(request: Request) {
     const rows = await sql`
       SELECT player_name AS name, high_score AS score
       FROM technora_scores
-      ORDER BY high_score DESC, updated_at ASC;
+      ORDER BY high_score DESC, updated_at ASC
+      LIMIT 15;
     `;
+
+    const userRows = await sql`
+      SELECT high_score AS score
+      FROM technora_scores
+      WHERE player_name = ${finalName}
+      LIMIT 1;
+    `;
+    const userScore = Number(userRows[0]?.score ?? cleanScore);
 
     const rankRows = await sql`
       SELECT COUNT(*)::int + 1 AS rank
       FROM technora_scores
-      WHERE high_score > (
-        SELECT high_score FROM technora_scores WHERE player_name = ${finalName}
-      );
+      WHERE high_score > ${userScore};
     `;
 
     const rank = Number(rankRows[0]?.rank ?? 1);
@@ -124,6 +163,7 @@ export async function POST(request: Request) {
       name: finalName,
       entries: rows,
       rank,
+      me: { name: finalName, score: userScore, rank },
     });
   } catch (err) {
     console.error("POST /api/leaderboard error:", err);

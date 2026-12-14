@@ -104,6 +104,11 @@ export function TechnoraRunnerGame() {
   const [savingScore, setSavingScore] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [playerRank, setPlayerRank] = useState<number | null>(null);
+  const [myBoardEntry, setMyBoardEntry] = useState<{
+    name: string;
+    score: number;
+    rank: number;
+  } | null>(null);
   const [dbConfigured, setDbConfigured] = useState(true);
 
   const statusRef = useRef<GameStatus>("idle");
@@ -166,11 +171,15 @@ export function TechnoraRunnerGame() {
 
   const fetchGlobalBoard = useCallback(async () => {
     try {
-      const res = await fetch("/api/leaderboard", { cache: "no-store" });
+      const q = reservedNameRef.current
+        ? `?name=${encodeURIComponent(reservedNameRef.current)}`
+        : "";
+      const res = await fetch(`/api/leaderboard${q}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as {
         configured?: boolean;
         entries?: HighScoreEntry[];
+        me?: { name: string; score: number; rank: number } | null;
       };
       if (data.configured === false) {
         setDbConfigured(false);
@@ -186,6 +195,10 @@ export function TechnoraRunnerGame() {
           gameRef.current.hiScore = top;
           setHiScore(top);
         }
+      }
+      if (data.me) {
+        setMyBoardEntry(data.me);
+        setPlayerRank(data.me.rank);
       }
     } catch {
       // ignore network errors and keep cached/local board
@@ -358,6 +371,7 @@ export function TechnoraRunnerGame() {
           name?: string;
           entries?: HighScoreEntry[];
           rank?: number;
+          me?: { name: string; score: number; rank: number } | null;
         };
 
         const assignedName =
@@ -394,6 +408,9 @@ export function TechnoraRunnerGame() {
         }
         if (typeof data.rank === "number") {
           setPlayerRank(data.rank);
+        }
+        if (data.me) {
+          setMyBoardEntry(data.me);
         }
         setNeedsNameSave(false);
         if (openBoardOnSuccess) {
@@ -1179,27 +1196,40 @@ export function TechnoraRunnerGame() {
                     NO SCORES RESERVED YET. PLAY TO CLAIM #1!
                   </p>
                 ) : (
-                  <div className="max-h-24 sm:max-h-28 overflow-y-auto space-y-0.5 text-[10px] sm:text-xs font-mono pr-1">
-                    {leaderboard.map((entry, idx) => {
-                      const isSelf = entry.name === playerName;
-                      return (
-                        <div
-                          key={`${entry.name}-${idx}`}
-                          className={`flex items-center justify-between px-2 py-0.5 ${
-                            idx === 0
-                              ? "bg-[#cbf838]/20 text-[#cbf838] font-bold"
-                              : isSelf
-                                ? "bg-[#5c388f]/50 text-[#ffffff] font-bold border border-[#cbf838]/50"
-                                : "text-[#ffffff]/85"
-                          }`}
-                        >
-                          <span className="truncate">
-                            #{idx + 1} {entry.name}
-                          </span>
-                          <span>{String(entry.score).padStart(5, "0")}</span>
-                        </div>
-                      );
-                    })}
+                  <div className="space-y-1">
+                    <div className="max-h-20 sm:max-h-24 overflow-y-auto space-y-0.5 text-[10px] sm:text-xs font-mono pr-1">
+                      {leaderboard.slice(0, 15).map((entry, idx) => {
+                        const isSelf = entry.name === playerName;
+                        return (
+                          <div
+                            key={`${entry.name}-${idx}`}
+                            className={`flex items-center justify-between px-2 py-0.5 ${
+                              idx === 0
+                                ? "bg-[#cbf838]/20 text-[#cbf838] font-bold"
+                                : isSelf
+                                  ? "bg-[#5c388f]/50 text-[#ffffff] font-bold border border-[#cbf838]/50"
+                                  : "text-[#ffffff]/85"
+                            }`}
+                          >
+                            <span className="truncate">
+                              #{idx + 1} {entry.name}
+                            </span>
+                            <span>{String(entry.score).padStart(5, "0")}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {myBoardEntry && (
+                      <div className="flex items-center justify-between px-2 py-1 bg-[#3c206a] border border-[#cbf838] text-[#cbf838] text-[10px] sm:text-xs font-mono font-bold">
+                        <span className="truncate">
+                          YOUR RANK #{myBoardEntry.rank} {myBoardEntry.name}
+                        </span>
+                        <span>
+                          {String(myBoardEntry.score).padStart(5, "0")}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 )}
 
