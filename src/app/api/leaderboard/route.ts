@@ -43,14 +43,17 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       name?: unknown;
       score?: unknown;
+      isNewReservation?: unknown;
     };
 
     const rawName = typeof body.name === "string" ? body.name : "";
-    const cleanName = rawName
+    const baseName = rawName
       .trim()
       .toUpperCase()
       .replace(/[^A-Z0-9 _-]/g, "")
       .slice(0, 12);
+
+    const isNewReservation = body.isNewReservation === true;
 
     const rawScore = Number(body.score);
     const cleanScore =
@@ -58,16 +61,39 @@ export async function POST(request: Request) {
         ? Math.min(999999, Math.floor(rawScore))
         : 0;
 
-    if (!cleanName) {
+    if (!baseName) {
       return NextResponse.json(
         { error: "Player name is required" },
         { status: 400 }
       );
     }
 
+    let finalName = baseName;
+
+    if (isNewReservation) {
+      // Check if baseName already exists; if so, append a unique 2-digit number
+      const existing = await sql`
+        SELECT 1 FROM technora_scores WHERE player_name = ${finalName} LIMIT 1;
+      `;
+
+      if (existing.length > 0) {
+        for (let attempt = 0; attempt < 25; attempt++) {
+          const suffix = String(Math.floor(10 + Math.random() * 90)); // 10..99
+          const candidate = `${baseName.slice(0, 12)}${suffix}`;
+          const clash = await sql`
+            SELECT 1 FROM technora_scores WHERE player_name = ${candidate} LIMIT 1;
+          `;
+          if (clash.length === 0) {
+            finalName = candidate;
+            break;
+          }
+        }
+      }
+    }
+
     await sql`
       INSERT INTO technora_scores (player_name, high_score, updated_at)
-      VALUES (${cleanName}, ${cleanScore}, NOW())
+      VALUES (${finalName}, ${cleanScore}, NOW())
       ON CONFLICT (player_name)
       DO UPDATE SET
         high_score = GREATEST(technora_scores.high_score, EXCLUDED.high_score),
@@ -87,7 +113,7 @@ export async function POST(request: Request) {
       SELECT COUNT(*)::int + 1 AS rank
       FROM technora_scores
       WHERE high_score > (
-        SELECT high_score FROM technora_scores WHERE player_name = ${cleanName}
+        SELECT high_score FROM technora_scores WHERE player_name = ${finalName}
       );
     `;
 
@@ -95,7 +121,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      name: cleanName,
+      name: finalName,
       entries: rows,
       rank,
     });

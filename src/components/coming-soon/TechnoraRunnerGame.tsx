@@ -322,7 +322,12 @@ export function TechnoraRunnerGame() {
   }, [playTone]);
 
   const submitScoreToNeon = useCallback(
-    async (rawName: string, scoreToSave: number, openBoardOnSuccess: boolean) => {
+    async (
+      rawName: string,
+      scoreToSave: number,
+      openBoardOnSuccess: boolean,
+      isNewReservation = false
+    ) => {
       const cleanName =
         rawName
           .trim()
@@ -332,31 +337,16 @@ export function TechnoraRunnerGame() {
 
       setSavingScore(true);
       setSaveError("");
-      setPlayerName(cleanName);
-      reservedNameRef.current = cleanName;
-      setHasSavedName(true);
-
-      try {
-        localStorage.setItem(PERSONAL_NAME_KEY, cleanName);
-        const prevPersonal = parseInt(
-          localStorage.getItem(PERSONAL_HI_KEY) ?? "0",
-          10
-        );
-        const nextPersonal = Math.max(
-          Number.isNaN(prevPersonal) ? 0 : prevPersonal,
-          scoreToSave
-        );
-        localStorage.setItem(PERSONAL_HI_KEY, String(nextPersonal));
-        setPersonalHi(nextPersonal);
-      } catch {
-        // ignore storage errors
-      }
 
       try {
         const res = await fetch("/api/leaderboard", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: cleanName, score: scoreToSave }),
+          body: JSON.stringify({
+            name: cleanName,
+            score: scoreToSave,
+            isNewReservation,
+          }),
         });
 
         if (!res.ok) {
@@ -365,9 +355,36 @@ export function TechnoraRunnerGame() {
         }
 
         const data = (await res.json()) as {
+          name?: string;
           entries?: HighScoreEntry[];
           rank?: number;
         };
+
+        const assignedName =
+          typeof data.name === "string" && data.name.trim()
+            ? data.name.trim().toUpperCase()
+            : cleanName;
+
+        setPlayerName(assignedName);
+        reservedNameRef.current = assignedName;
+        setHasSavedName(true);
+
+        try {
+          localStorage.setItem(PERSONAL_NAME_KEY, assignedName);
+          const prevPersonal = parseInt(
+            localStorage.getItem(PERSONAL_HI_KEY) ?? "0",
+            10
+          );
+          const nextPersonal = Math.max(
+            Number.isNaN(prevPersonal) ? 0 : prevPersonal,
+            scoreToSave
+          );
+          localStorage.setItem(PERSONAL_HI_KEY, String(nextPersonal));
+          setPersonalHi(nextPersonal);
+        } catch {
+          // ignore storage errors
+        }
+
         if (Array.isArray(data.entries)) {
           leaderboardRef.current = data.entries;
           setLeaderboard(data.entries);
@@ -395,7 +412,7 @@ export function TechnoraRunnerGame() {
     async (e?: React.FormEvent) => {
       if (e) e.preventDefault();
       if (savingScore) return;
-      await submitScoreToNeon(playerName, finalRunScore, true);
+      await submitScoreToNeon(playerName, finalRunScore, true, true);
     },
     [finalRunScore, playerName, savingScore, submitScoreToNeon]
   );
