@@ -151,3 +151,26 @@ body {
 .animate-drift-left {
   animation: drift-across-left linear infinite;
 }
+
+/* Custom TECHNORA pixel-themed scrollbar */
+.technora-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #cbf838 #17003a;
+}
+
+.technora-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.technora-scrollbar::-webkit-scrollbar-track {
+  background: #17003a;
+  border-left: 1px solid rgba(92, 56, 143, 0.5);
+}
+
+.technora-scrollbar::-webkit-scrollbar-thumb {
+  background: #cbf838;
+}
+
+.technora-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #ffffff;
+}

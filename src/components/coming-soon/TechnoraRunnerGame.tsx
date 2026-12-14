@@ -1196,7 +1196,7 @@ export function TechnoraRunnerGame() {
                     NO SCORES RESERVED YET. PLAY TO CLAIM #1!
                   </p>
                 ) : (
-                  <div className="flex-1 min-h-0 overflow-y-auto space-y-0.5 text-[10px] sm:text-xs font-mono pr-1">
+                  <div className="technora-scrollbar flex-1 min-h-0 overflow-y-auto space-y-0.5 text-[10px] sm:text-xs font-mono pr-1.5">
                     {leaderboard.slice(0, 15).map((entry, idx) => {
                       const isSelf = entry.name === playerName;
                       return (
