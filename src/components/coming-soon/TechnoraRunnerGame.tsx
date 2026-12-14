@@ -60,6 +60,9 @@ const FAST_FALL_GRAVITY = 4200;
 const BASE_SPEED = 350;
 const MAX_SPEED = 780;
 
+const PERSONAL_NAME_KEY = "technora_player_name";
+const PERSONAL_HI_KEY = "technora_personal_hi_score";
+
 interface HighScoreEntry {
   name: string;
   score: number;
@@ -90,6 +93,7 @@ export function TechnoraRunnerGame() {
   const [status, setStatus] = useState<GameStatus>("idle");
   const [score, setScore] = useState(0);
   const [hiScore, setHiScore] = useState(0);
+  const [personalHi, setPersonalHi] = useState(0);
   const [muted, setMuted] = useState(false);
   const [leaderboard, setLeaderboard] = useState<HighScoreEntry[]>([]);
   const [playerName, setPlayerName] = useState("");
@@ -188,25 +192,26 @@ export function TechnoraRunnerGame() {
     }
   }, []);
 
-  // Fetch live Neon leaderboard & restore reserved player name cookie on mount
+  // Fetch live Neon leaderboard & restore user's unique localStorage name + personal best
   useEffect(() => {
     const rafId = requestAnimationFrame(() => {
       try {
-        const match = document.cookie
-          .split("; ")
-          .find((row) => row.startsWith("technora_player_name="));
-        if (match) {
-          const val = decodeURIComponent(match.split("=")[1] ?? "")
-            .trim()
-            .toUpperCase();
-          if (val) {
-            reservedNameRef.current = val;
-            setPlayerName(val);
-            setHasSavedName(true);
+        const savedName = localStorage.getItem(PERSONAL_NAME_KEY);
+        if (savedName && savedName.trim()) {
+          const clean = savedName.trim().toUpperCase();
+          reservedNameRef.current = clean;
+          setPlayerName(clean);
+          setHasSavedName(true);
+        }
+        const savedPersonalHi = localStorage.getItem(PERSONAL_HI_KEY);
+        if (savedPersonalHi) {
+          const parsed = parseInt(savedPersonalHi, 10);
+          if (!Number.isNaN(parsed) && parsed > 0) {
+            setPersonalHi(parsed);
           }
         }
       } catch {
-        // ignore cookie errors
+        // ignore storage errors
       }
       void fetchGlobalBoard();
     });
@@ -332,11 +337,19 @@ export function TechnoraRunnerGame() {
       setHasSavedName(true);
 
       try {
-        document.cookie = `technora_player_name=${encodeURIComponent(
-          cleanName
-        )}; path=/; max-age=31536000; SameSite=Lax`;
+        localStorage.setItem(PERSONAL_NAME_KEY, cleanName);
+        const prevPersonal = parseInt(
+          localStorage.getItem(PERSONAL_HI_KEY) ?? "0",
+          10
+        );
+        const nextPersonal = Math.max(
+          Number.isNaN(prevPersonal) ? 0 : prevPersonal,
+          scoreToSave
+        );
+        localStorage.setItem(PERSONAL_HI_KEY, String(nextPersonal));
+        setPersonalHi(nextPersonal);
       } catch {
-        // ignore cookie errors
+        // ignore storage errors
       }
 
       try {
@@ -924,6 +937,21 @@ export function TechnoraRunnerGame() {
               setHiScore(finalScore);
             }
 
+            try {
+              const prevPersonal = parseInt(
+                localStorage.getItem(PERSONAL_HI_KEY) ?? "0",
+                10
+              );
+              const nextPersonal = Math.max(
+                Number.isNaN(prevPersonal) ? 0 : prevPersonal,
+                finalScore
+              );
+              localStorage.setItem(PERSONAL_HI_KEY, String(nextPersonal));
+              setPersonalHi(nextPersonal);
+            } catch {
+              // ignore storage errors
+            }
+
             if (finalScore > 0) {
               if (reservedNameRef.current) {
                 setNeedsNameSave(false);
@@ -1022,13 +1050,13 @@ export function TechnoraRunnerGame() {
   }, [playTone, submitScoreToNeon]);
 
   const paddedScore = String(score).padStart(5, "0");
-  const paddedHi = String(hiScore).padStart(5, "0");
-  const topHolderName = leaderboard[0]?.name ?? "";
+  const paddedPersonalHi = String(personalHi).padStart(5, "0");
+  const paddedGlobalHi = String(hiScore).padStart(5, "0");
 
   return (
     <div className="w-full max-w-4xl mx-auto">
       <div className="relative bg-[#17003a] border-2 border-[#cbf838] shadow-lime p-2.5 sm:p-3.5">
-        {/* Top Arcade HUD: Left = Our Score, Right = Reserved High Score */}
+        {/* Top Arcade HUD: Left = Current Score, Right = User's Personal High Score */}
         <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#5c388f]/60 text-[10px] sm:text-xs">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <span className="inline-block w-2 h-2 bg-[#cbf838] animate-pulse shrink-0" />
@@ -1046,10 +1074,10 @@ export function TechnoraRunnerGame() {
               style={{ fontFamily: "var(--font-pixel)" }}
             >
               <span className="text-[#ffffff]/60">HI</span>
-              {topHolderName && (
-                <span className="text-[#cbf838] truncate">{topHolderName}</span>
+              {hasSavedName && playerName && (
+                <span className="text-[#cbf838] truncate">{playerName}</span>
               )}
-              <span className="text-[#ffffff]">{paddedHi}</span>
+              <span className="text-[#ffffff]">{paddedPersonalHi}</span>
             </div>
 
             <button
@@ -1205,8 +1233,9 @@ export function TechnoraRunnerGame() {
                 GAME OVER
               </p>
               <p className="text-[10px] sm:text-xs text-[#cbf838] mb-2 font-mono">
-                SCORE {String(finalRunScore).padStart(5, "0")} &nbsp;•&nbsp; BEST{" "}
-                {paddedHi}
+                SCORE {String(finalRunScore).padStart(5, "0")} &nbsp;•&nbsp; YOU{" "}
+                {String(Math.max(personalHi, finalRunScore)).padStart(5, "0")}{" "}
+                &nbsp;•&nbsp; GLOBAL {paddedGlobalHi}
               </p>
 
               {needsNameSave ? (
@@ -1249,26 +1278,14 @@ export function TechnoraRunnerGame() {
                         : `SAVED AS ${playerName}${playerRank ? ` • RANK #${playerRank}` : ""}`}
                     </p>
                   )}
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={resetAndStart}
-                      className="px-3.5 py-1.5 sm:px-5 sm:py-2 bg-[#cbf838] text-[#17003a] text-[11px] sm:text-sm font-bold uppercase tracking-wider hover:bg-[#ffffff] transition-colors cursor-pointer"
-                      style={{ fontFamily: "var(--font-pixel)" }}
-                    >
-                      ↻ PLAY AGAIN
-                    </button>
-                    {hasSavedName && (
-                      <button
-                        type="button"
-                        onClick={() => setNeedsNameSave(true)}
-                        className="px-2.5 py-1.5 border border-[#5c388f] text-[#ffffff]/80 text-[9px] sm:text-[10px] uppercase hover:border-[#cbf838] hover:text-[#cbf838] transition-colors cursor-pointer"
-                        style={{ fontFamily: "var(--font-pixel)" }}
-                      >
-                        CHANGE NAME
-                      </button>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={resetAndStart}
+                    className="px-3.5 py-1.5 sm:px-5 sm:py-2 bg-[#cbf838] text-[#17003a] text-[11px] sm:text-sm font-bold uppercase tracking-wider hover:bg-[#ffffff] transition-colors cursor-pointer"
+                    style={{ fontFamily: "var(--font-pixel)" }}
+                  >
+                    ↻ PLAY AGAIN
+                  </button>
                 </div>
               )}
               {saveError && (
