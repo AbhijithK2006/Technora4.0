@@ -1166,9 +1166,9 @@ export function TechnoraRunnerGame() {
 
           {/* High Score Board Overlay */}
           {showBoard && status !== "playing" && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#17003a]/92 px-4 py-2 text-center">
-              <div className="w-full max-w-sm space-y-1.5">
-                <div className="flex items-center justify-between border-b border-[#5c388f] pb-1">
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#17003a]/95 px-3 py-1.5 sm:px-4 sm:py-2 text-center">
+              <div className="w-full max-w-sm h-full flex flex-col justify-between gap-1 min-h-0">
+                <div className="shrink-0 flex items-center justify-between border-b border-[#5c388f] pb-1">
                   <span
                     className="text-[#cbf838] text-[10px] sm:text-xs tracking-widest uppercase"
                     style={{ fontFamily: "var(--font-pixel)" }}
@@ -1186,58 +1186,58 @@ export function TechnoraRunnerGame() {
                 </div>
 
                 {!dbConfigured && (
-                  <p className="text-[9px] text-[#ff3864] font-mono">
+                  <p className="shrink-0 text-[9px] text-[#ff3864] font-mono">
                     DATABASE_URL NOT CONFIGURED
                   </p>
                 )}
 
                 {leaderboard.length === 0 ? (
-                  <p className="text-[10px] sm:text-xs text-[#ffffff]/70 py-2">
+                  <p className="flex-1 flex items-center justify-center text-[10px] sm:text-xs text-[#ffffff]/70">
                     NO SCORES RESERVED YET. PLAY TO CLAIM #1!
                   </p>
                 ) : (
-                  <div className="space-y-1">
-                    <div className="max-h-20 sm:max-h-24 overflow-y-auto space-y-0.5 text-[10px] sm:text-xs font-mono pr-1">
-                      {leaderboard.slice(0, 15).map((entry, idx) => {
-                        const isSelf = entry.name === playerName;
-                        return (
-                          <div
-                            key={`${entry.name}-${idx}`}
-                            className={`flex items-center justify-between px-2 py-0.5 ${
-                              idx === 0
-                                ? "bg-[#cbf838]/20 text-[#cbf838] font-bold"
-                                : isSelf
-                                  ? "bg-[#5c388f]/50 text-[#ffffff] font-bold border border-[#cbf838]/50"
-                                  : "text-[#ffffff]/85"
-                            }`}
-                          >
-                            <span className="truncate">
-                              #{idx + 1} {entry.name}
-                            </span>
-                            <span>{String(entry.score).padStart(5, "0")}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {myBoardEntry && (
-                      <div className="flex items-center justify-between px-2 py-1 bg-[#3c206a] border border-[#cbf838] text-[#cbf838] text-[10px] sm:text-xs font-mono font-bold">
-                        <span className="truncate">
-                          YOUR RANK #{myBoardEntry.rank} {myBoardEntry.name}
-                        </span>
-                        <span>
-                          {String(myBoardEntry.score).padStart(5, "0")}
-                        </span>
-                      </div>
-                    )}
+                  <div className="flex-1 min-h-0 overflow-y-auto space-y-0.5 text-[10px] sm:text-xs font-mono pr-1">
+                    {leaderboard.slice(0, 15).map((entry, idx) => {
+                      const isSelf = entry.name === playerName;
+                      return (
+                        <div
+                          key={`${entry.name}-${idx}`}
+                          className={`flex items-center justify-between px-2 py-0.5 ${
+                            idx === 0
+                              ? "bg-[#cbf838]/20 text-[#cbf838] font-bold"
+                              : isSelf
+                                ? "bg-[#5c388f]/50 text-[#ffffff] font-bold border border-[#cbf838]/50"
+                                : "text-[#ffffff]/85"
+                          }`}
+                        >
+                          <span className="truncate">
+                            #{idx + 1} {entry.name}
+                          </span>
+                          <span>{String(entry.score).padStart(5, "0")}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
 
-                <div className="pt-1">
+                <div className="shrink-0 flex items-center justify-between gap-2 pt-0.5">
+                  {myBoardEntry ? (
+                    <div className="flex-1 min-w-0 flex items-center justify-between px-2 py-1 bg-[#3c206a] border border-[#cbf838] text-[#cbf838] text-[9px] sm:text-xs font-mono font-bold">
+                      <span className="truncate">
+                        YOU #{myBoardEntry.rank} {myBoardEntry.name}
+                      </span>
+                      <span className="ml-2 shrink-0">
+                        {String(myBoardEntry.score).padStart(5, "0")}
+                      </span>
+                    </div>
+                  ) : (
+                    <div />
+                  )}
+
                   <button
                     type="button"
                     onClick={resetAndStart}
-                    className="px-3.5 py-1 bg-[#cbf838] text-[#17003a] text-[10px] sm:text-xs font-bold uppercase tracking-wider hover:bg-[#ffffff] transition-colors cursor-pointer"
+                    className="shrink-0 px-3 py-1 bg-[#cbf838] text-[#17003a] text-[10px] sm:text-xs font-bold uppercase tracking-wider hover:bg-[#ffffff] transition-colors cursor-pointer"
                     style={{ fontFamily: "var(--font-pixel)" }}
                   >
                     ▶ PLAY NOW
