@@ -1,0 +1,153 @@
+@import "tailwindcss";
+
+:root {
+  --technora-purple: #3c206a;
+  --technora-purple-light: #5c388f;
+  --technora-purple-dark: #17003a;
+  --technora-white: #ffffff;
+  --technora-lime: #cbf838;
+  --font-pixel: "Error State Rounded", var(--font-pixel-fallback), monospace;
+  --font-secondary: "Menlo-Bold", "Menlo", ui-monospace, SFMono-Regular, Monaco, Consolas, monospace;
+}
+
+@theme inline {
+  --color-purple: #3c206a;
+  --color-purple-light: #5c388f;
+  --color-purple-dark: #17003a;
+  --color-white: #ffffff;
+  --color-lime: #cbf838;
+  --font-sans: var(--font-secondary);
+  --font-mono: var(--font-secondary);
+  --font-display: var(--font-pixel);
+  --font-pixel: var(--font-pixel);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #3c206a;
+  color: #ffffff;
+  font-family: var(--font-secondary);
+}
+
+/* Pixel-grid backdrop matching TECHNORA 4.0 posters (#3c206a / #5c388f with subtle grid) */
+.bg-pixel-grid {
+  background-color: #3c206a;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Crisp light grid for white sections (blogs) */
+.bg-light-grid {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(to right, rgba(60, 32, 106, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(60, 32, 106, 0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Neo-brutalist pixel shadow in Neon Lime or Deep Purple */
+.shadow-lime {
+  box-shadow: 6px 6px 0px #cbf838;
+}
+
+.shadow-purple {
+  box-shadow: 6px 6px 0px #17003a;
+}
+
+.shadow-lime-sm {
+  box-shadow: 4px 4px 0px #cbf838;
+}
+
+.shadow-purple-sm {
+  box-shadow: 4px 4px 0px #17003a;
+}
+
+::selection {
+  background-color: #cbf838;
+  color: #17003a;
+}
+
+@keyframes pixel-twinkle {
+  0%, 100% {
+    opacity: 0.95;
+    transform: scale(1);
+    filter: drop-shadow(0 0 6px rgba(203, 248, 56, 0.55));
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.84);
+    filter: drop-shadow(0 0 2px rgba(203, 248, 56, 0.2));
+  }
+}
+
+@keyframes pixel-glitch-float {
+  0%, 100% {
+    transform: translate(0, 0);
+    opacity: 0.85;
+  }
+  25% {
+    transform: translate(2px, -3px);
+    opacity: 0.95;
+  }
+  50% {
+    transform: translate(-1px, -5px);
+    opacity: 0.75;
+  }
+  72% {
+    transform: translate(3px, -2px);
+    opacity: 0.95;
+  }
+  74% {
+    transform: translate(-3px, -2px);
+    opacity: 1;
+  }
+  76% {
+    transform: translate(1px, -1px);
+    opacity: 0.85;
+  }
+}
+
+.animate-pixel-twinkle {
+  animation: pixel-twinkle 2.8s steps(4, end) infinite;
+}
+
+.animate-pixel-glitch {
+  animation: pixel-glitch-float 4.5s ease-in-out infinite;
+}
+
+@keyframes drift-across-right {
+  0% {
+    transform: translate3d(-15vw, 0, 0);
+  }
+  50% {
+    transform: translate3d(50vw, -16px, 0);
+  }
+  100% {
+    transform: translate3d(115vw, 8px, 0);
+  }
+}
+
+@keyframes drift-across-left {
+  0% {
+    transform: translate3d(115vw, 0, 0);
+  }
+  50% {
+    transform: translate3d(50vw, 14px, 0);
+  }
+  100% {
+    transform: translate3d(-15vw, -10px, 0);
+  }
+}
+
+.animate-drift-right {
+  animation: drift-across-right linear infinite;
+}
+
+.animate-drift-left {
+  animation: drift-across-left linear infinite;
+}
