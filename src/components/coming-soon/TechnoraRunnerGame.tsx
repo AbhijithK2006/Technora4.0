@@ -88,6 +88,21 @@ const MASCOT_BODY_RECTS: Array<[number, number, number, number]> = [
   [10, 6, 1, 1],
 ];
 
+interface GameSessionData {
+  token: string;
+  sessionId: string;
+  nonce: string;
+  startedAt: number;
+}
+
+async function computeSha256Hex(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 export function TechnoraRunnerGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [status, setStatus] = useState<GameStatus>("idle");
@@ -117,6 +132,10 @@ export function TechnoraRunnerGame() {
   const dimsRef = useRef(DESKTOP_DIMS);
   const leaderboardRef = useRef<HighScoreEntry[]>([]);
   const reservedNameRef = useRef("");
+  const sessionRef = useRef<GameSessionData | null>(null);
+  const sessionPromiseRef = useRef<Promise<GameSessionData | null> | null>(
+    null
+  );
 
   const gameRef = useRef({
     playerY: DESKTOP_DIMS.groundY - MASCOT_H,
@@ -126,6 +145,10 @@ export function TechnoraRunnerGame() {
     speed: BASE_SPEED,
     distance: 0,
     bonusScore: 0,
+    coinsCollected: 0,
+    jumps: 0,
+    startedAtMs: 0,
+    runDurationMs: 0,
     lastMilestone: 0,
     runTimer: 0,
     runFrame: 0,
@@ -316,6 +339,10 @@ export function TechnoraRunnerGame() {
     g.speed = BASE_SPEED;
     g.distance = 0;
     g.bonusScore = 0;
+    g.coinsCollected = 0;
+    g.jumps = 0;
+    g.startedAtMs = Date.now();
+    g.runDurationMs = 0;
     g.lastMilestone = 0;
     g.runTimer = 0;
     g.runFrame = 0;
@@ -332,6 +359,23 @@ export function TechnoraRunnerGame() {
     setSaveError("");
     setPlayerRank(null);
     playTone(520, 0.07, "square");
+
+    // Request a fresh single-use signed game session from the server
+    sessionRef.current = null;
+    sessionPromiseRef.current = fetch("/api/game/start", {
+      method: "POST",
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const data = (await res.json()) as GameSessionData;
+        if (data?.token && data?.sessionId && data?.nonce) {
+          sessionRef.current = data;
+          return data;
+        }
+        return null;
+      })
+      .catch(() => null);
   }, [playTone]);
 
   const submitScoreToNeon = useCallback(
@@ -352,6 +396,29 @@ export function TechnoraRunnerGame() {
       setSaveError("");
 
       try {
+        let activeSession = sessionRef.current;
+        if (!activeSession && sessionPromiseRef.current) {
+          activeSession = await sessionPromiseRef.current;
+        }
+
+        if (!activeSession) {
+          setSaveError("NO ACTIVE GAME SESSION");
+          return;
+        }
+
+        // Consume client reference immediately to prevent replay
+        sessionRef.current = null;
+        sessionPromiseRef.current = null;
+
+        const g = gameRef.current;
+        const durationMs = Math.max(0, Math.round(g.runDurationMs));
+        const coinsCollected = Math.max(0, Math.floor(g.coinsCollected));
+        const jumps = Math.max(0, Math.floor(g.jumps));
+
+        const proof = await computeSha256Hex(
+          `${activeSession.sessionId}:${activeSession.nonce}:${scoreToSave}:${coinsCollected}:${jumps}:${durationMs}`
+        );
+
         const res = await fetch("/api/leaderboard", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -359,11 +426,21 @@ export function TechnoraRunnerGame() {
             name: cleanName,
             score: scoreToSave,
             isNewReservation,
+            token: activeSession.token,
+            coinsCollected,
+            jumps,
+            durationMs,
+            proof,
           }),
         });
 
         if (!res.ok) {
-          setSaveError("COULD NOT SAVE TO NEON DB");
+          const errBody = (await res.json().catch(() => ({}))) as {
+            error?: string;
+          };
+          setSaveError(
+            errBody.error?.toUpperCase() || "COULD NOT SAVE TO NEON DB"
+          );
           return;
         }
 
@@ -445,6 +522,7 @@ export function TechnoraRunnerGame() {
       g.playerVy = JUMP_VELOCITY;
       g.isGrounded = false;
       g.isDucking = false;
+      g.jumps += 1;
       spawnParticles(
         PLAYER_X + MASCOT_W * 0.4,
         dimsRef.current.groundY - 2,
@@ -895,6 +973,7 @@ export function TechnoraRunnerGame() {
             if (hitCoin) {
               coin.collected = true;
               g.bonusScore += 25;
+              g.coinsCollected += 1;
               setScore(Math.floor(g.distance / 14) + g.bonusScore);
               spawnParticles(coin.x, coin.y, "#cbf838", 8, 25);
               g.popups.push({
@@ -964,6 +1043,7 @@ export function TechnoraRunnerGame() {
             playTone(150, 0.22, "sawtooth", 0.1);
 
             const finalScore = Math.floor(g.distance / 14) + g.bonusScore;
+            g.runDurationMs = Math.max(0, Date.now() - g.startedAtMs);
             setFinalRunScore(finalScore);
 
             if (finalScore > g.hiScore) {

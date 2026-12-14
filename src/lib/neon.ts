@@ -5,7 +5,7 @@ export interface LeaderboardEntry {
   score: number;
 }
 
-let tableEnsured = false;
+let tablesEnsured = false;
 
 export function getSql() {
   const url = process.env.DATABASE_URL;
@@ -17,7 +17,7 @@ export async function ensureLeaderboardTable() {
   const sql = getSql();
   if (!sql) return null;
 
-  if (!tableEnsured) {
+  if (!tablesEnsured) {
     await sql`
       CREATE TABLE IF NOT EXISTS technora_scores (
         id SERIAL PRIMARY KEY,
@@ -26,7 +26,24 @@ export async function ensureLeaderboardTable() {
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
     `;
-    tableEnsured = true;
+    await sql`
+      CREATE TABLE IF NOT EXISTS technora_game_sessions (
+        session_id VARCHAR(64) PRIMARY KEY,
+        nonce VARCHAR(64) NOT NULL,
+        started_at BIGINT NOT NULL,
+        ip_hash VARCHAR(64) NOT NULL,
+        used BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS technora_rate_limits (
+        rate_key VARCHAR(128) PRIMARY KEY,
+        window_start BIGINT NOT NULL,
+        count INTEGER NOT NULL DEFAULT 1
+      );
+    `;
+    tablesEnsured = true;
   }
 
   return sql;
