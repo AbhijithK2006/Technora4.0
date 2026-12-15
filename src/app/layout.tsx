@@ -36,11 +36,6 @@ export const metadata: Metadata = {
     "hackathon",
     "Vazhayur",
   ],
-  verification: {
-    other: {
-      "msvalidate.01": "F65C5F1D0D97323EA60EDB2B9E084E84",
-    },
-  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -49,6 +44,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${bodyFont.variable} ${displayFont.variable} ${pixelFont.variable} h-full antialiased`}
     >
+      <head>
+        <meta name="msvalidate.01" content="F65C5F1D0D97323EA60EDB2B9E084E84" />
+      </head>
       <body className="min-h-full flex flex-col bg-[#3c206a] text-[#ffffff]">
         {/* Google Tag Manager (GTM-W6LPVMC5 & GTM-NM5672SG) */}
         <Script
