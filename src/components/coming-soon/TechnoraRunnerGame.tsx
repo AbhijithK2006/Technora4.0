@@ -258,16 +258,32 @@ export function TechnoraRunnerGame() {
             // ignore
           }
         }
-        if (data.me.score > 0) {
-          setPersonalHi((prev) => {
-            const next = Math.max(prev, data.me!.score);
-            try {
-              localStorage.setItem(PERSONAL_HI_KEY, String(next));
-            } catch {
-              // ignore
-            }
-            return next;
-          });
+        if (typeof data.me.score === "number") {
+          const dbScore = Math.max(0, data.me.score);
+          setPersonalHi(dbScore);
+          try {
+            localStorage.setItem(PERSONAL_HI_KEY, String(dbScore));
+          } catch {
+            // ignore
+          }
+        }
+      } else if (
+        reservedNameRef.current ||
+        (Array.isArray(data.entries) && data.entries.length === 0)
+      ) {
+        // Database was reset or reservation removed: clear stale local cache
+        reservedNameRef.current = "";
+        setPlayerName("");
+        setHasSavedName(false);
+        setPersonalHi(0);
+        setPlayerRank(null);
+        setMyBoardEntry(null);
+        try {
+          localStorage.removeItem(PERSONAL_NAME_KEY);
+          localStorage.removeItem(PERSONAL_HI_KEY);
+          localStorage.removeItem(PERSONAL_KEY_STORAGE);
+        } catch {
+          // ignore storage errors
         }
       }
     } catch {
@@ -474,22 +490,23 @@ export function TechnoraRunnerGame() {
           }
           if (typeof data.personalHi === "number" && data.personalHi > 0) {
             const dbHi = data.personalHi;
-            setPersonalHi((prev) => {
-              const next = Math.max(prev, dbHi);
-              try {
-                localStorage.setItem(PERSONAL_HI_KEY, String(next));
-              } catch {
-                // ignore
-              }
-              return next;
-            });
+            setPersonalHi(dbHi);
+            try {
+              localStorage.setItem(PERSONAL_HI_KEY, String(dbHi));
+            } catch {
+              // ignore
+            }
+          }
+          // Re-verify cached name against Neon in case the leaderboard was reset while tab stayed open
+          if (reservedNameRef.current && !data.reservedName) {
+            void fetchGlobalBoard();
           }
           return data;
         }
         return null;
       })
       .catch(() => null);
-  }, [playTone]);
+  }, [fetchGlobalBoard, playTone]);
 
   const submitScoreToNeon = useCallback(
     async (
@@ -596,14 +613,8 @@ export function TechnoraRunnerGame() {
           if (typeof data.playerKey === "string" && data.playerKey) {
             localStorage.setItem(PERSONAL_KEY_STORAGE, data.playerKey);
           }
-          const prevPersonal = parseInt(
-            localStorage.getItem(PERSONAL_HI_KEY) ?? "0",
-            10
-          );
-          const nextPersonal = Math.max(
-            Number.isNaN(prevPersonal) ? 0 : prevPersonal,
-            scoreToSave
-          );
+          const nextPersonal =
+            typeof data.me?.score === "number" ? data.me.score : scoreToSave;
           localStorage.setItem(PERSONAL_HI_KEY, String(nextPersonal));
           setPersonalHi(nextPersonal);
         } catch {
