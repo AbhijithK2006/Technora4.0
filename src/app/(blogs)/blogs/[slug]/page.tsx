@@ -32,6 +32,21 @@ export async function generateMetadata({
     title: article.title,
     description: article.metaDescription,
     keywords: article.keywords,
+    alternates: {
+      canonical: `/blogs/${article.slug}`,
+    },
+    openGraph: {
+      type: "article",
+      url: `https://www.technorafest.com/blogs/${article.slug}`,
+      title: article.title,
+      description: article.metaDescription,
+      tags: article.keywords,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: article.title,
+      description: article.metaDescription,
+    },
   };
 }
 
@@ -59,8 +74,35 @@ export default async function ArticleDetailPage({
   );
   const related = getRelatedArticles(article.slug, 3);
 
+  const articleJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: article.title,
+    description: article.metaDescription,
+    keywords: article.keywords.join(", "),
+    image: "https://www.technorafest.com/images/technora-logo.jpg",
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": `https://www.technorafest.com/blogs/${article.slug}`,
+    },
+    url: `https://www.technorafest.com/blogs/${article.slug}`,
+    author: {
+      "@type": "Organization",
+      name: "TECHNORA 4.0 Editorial Team",
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "TECHNORA 4.0 — SAFI Institute of Advanced Studies",
+      url: "https://www.technorafest.com",
+    },
+  };
+
   return (
     <div className="flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
+      />
       <ReadingProgress />
 
       {/* Article Hero Header */}

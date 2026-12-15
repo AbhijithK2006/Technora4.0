@@ -1,13 +1,81 @@
 import React from "react";
+import type { Metadata } from "next";
 import Image from "next/image";
 import { TechnoraPixelMark } from "@/components/TechnoraLogo";
 import { TechnoraRunnerGame } from "@/components/coming-soon/TechnoraRunnerGame";
 import { FloatingPixelMotifs } from "@/components/coming-soon/FloatingPixelMotifs";
 import { SpaceFloorWalk, WalkingInstaAlien } from "@/components/coming-soon/SpaceFloorWalk";
 
+export const metadata: Metadata = {
+  title: "TECHNORA 4.0 — Coming Soon | Tech & Play Festival",
+  description:
+    "TECHNORA 4.0 is coming soon to SAFI Institute of Advanced Studies, Vazhayur. Play the TECHNORA Pixel Runner minigame, compete on the global leaderboard, and get ready for Kerala's next-gen tech & gaming fest.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    url: "https://www.technorafest.com",
+    title: "TECHNORA 4.0 — Coming Soon | Tech & Play Festival",
+    description:
+      "Play the TECHNORA Pixel Runner minigame, compete on the global Neon leaderboard, and get ready for TECHNORA 4.0 at SAFI Institute of Advanced Studies.",
+    images: ["/images/technora-logo.jpg"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "TECHNORA 4.0 — Coming Soon",
+    description:
+      "Where the pixel meets the future. Coming soon to SAFI Institute of Advanced Studies, Vazhayur.",
+    images: ["/images/technora-logo.jpg"],
+  },
+};
+
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      name: "TECHNORA 4.0",
+      url: "https://www.technorafest.com",
+      description:
+        "Official website for TECHNORA 4.0 — A New Era of Tech & Play at SAFI Institute of Advanced Studies.",
+    },
+    {
+      "@type": "Event",
+      name: "TECHNORA 4.0",
+      description:
+        "A two-day student-led technology, hackathon, workshop, and gaming festival at SAFI Institute of Advanced Studies, Vazhayur, Kerala.",
+      eventStatus: "https://schema.org/EventScheduled",
+      eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+      url: "https://www.technorafest.com",
+      image: "https://www.technorafest.com/images/technora-logo.jpg",
+      location: {
+        "@type": "Place",
+        name: "SAFI Institute of Advanced Studies",
+        address: {
+          "@type": "PostalAddress",
+          addressLocality: "Vazhayur",
+          addressRegion: "Kerala",
+          addressCountry: "IN",
+        },
+      },
+      organizer: {
+        "@type": "EducationalOrganization",
+        name: "SAFI Institute of Advanced Studies",
+        url: "https://www.technorafest.com",
+        sameAs: ["https://www.instagram.com/technora.fest"],
+      },
+    },
+  ],
+};
+
 export default function ComingSoonPage() {
   return (
     <div className="relative h-dvh bg-pixel-grid text-[#ffffff] overflow-hidden flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
+      />
       {/* Radial purple glow behind hero matching posters */}
       <div
         className="pointer-events-none absolute inset-0"
@@ -75,6 +143,8 @@ export default function ComingSoonPage() {
               alt="SAFI Group of Institutions"
               width={127}
               height={180}
+              sizes="(max-width: 640px) 40px, 48px"
+              priority
               className="h-10 sm:h-12 w-auto object-contain"
             />
           </div>
