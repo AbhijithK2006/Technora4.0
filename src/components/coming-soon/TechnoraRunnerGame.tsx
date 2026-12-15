@@ -102,6 +102,15 @@ async function computeSha256Hex(input: string): Promise<string> {
 
 export function TechnoraRunnerGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
+  const bgCacheRef = useRef<{
+    canvas: HTMLCanvasElement;
+    w: number;
+    h: number;
+    groundY: number;
+    isDarkWorld: boolean;
+  } | null>(null);
+  const scoreTextRef = useRef<HTMLSpanElement | null>(null);
   const [status, setStatus] = useState<GameStatus>("idle");
   const [score, setScore] = useState(0);
   const [personalHi, setPersonalHi] = useState(0);
@@ -140,6 +149,8 @@ export function TechnoraRunnerGame() {
     sim: createInitialSimState("desktop"),
     viewportMode: "desktop" as ViewportMode,
     pendingJump: false,
+    jumpBufferUntilMs: 0,
+    prevPlayerY: DESKTOP_DIMS.groundY - MASCOT_H,
     desiredDuck: false,
     appliedDuck: false,
     accumulator: 0,
@@ -378,7 +389,9 @@ export function TechnoraRunnerGame() {
     upwardBias = 0
   ) => {
     const g = gameRef.current;
+    const MAX_PARTICLES = 64;
     for (let i = 0; i < count; i++) {
+      if (g.particles.length >= MAX_PARTICLES) break;
       const angle = Math.random() * Math.PI * 2;
       const spd = 45 + Math.random() * 140;
       g.particles.push({
@@ -408,11 +421,16 @@ export function TechnoraRunnerGame() {
     g.viewportMode = viewportMode;
     g.sim = createInitialSimState(viewportMode);
     g.pendingJump = false;
+    g.jumpBufferUntilMs = 0;
+    g.prevPlayerY = dims.groundY - MASCOT_H;
     g.desiredDuck = false;
     g.appliedDuck = false;
     g.accumulator = 0;
     g.inputLog = [];
     g.lastDisplayedScore = 0;
+    if (scoreTextRef.current) {
+      scoreTextRef.current.textContent = "SCORE 00000";
+    }
     g.playerY = dims.groundY - MASCOT_H;
     g.playerVy = 0;
     g.isGrounded = true;
@@ -665,8 +683,14 @@ export function TechnoraRunnerGame() {
       return;
     }
     const g = gameRef.current;
-    if (g.rng && g.sim.isGrounded) {
-      g.pendingJump = true;
+    if (g.rng) {
+      if (g.sim.isGrounded) {
+        g.pendingJump = true;
+        g.jumpBufferUntilMs = 0;
+      } else {
+        // 110ms jump buffer so tapping just before landing triggers immediately
+        g.jumpBufferUntilMs = performance.now() + 110;
+      }
     }
   }, [resetAndStart]);
 
@@ -682,7 +706,9 @@ export function TechnoraRunnerGame() {
       if (activeTag === "INPUT" || activeTag === "TEXTAREA") return;
       if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
         e.preventDefault();
-        triggerJump();
+        if (!e.repeat) {
+          triggerJump();
+        }
       } else if (e.code === "ArrowDown" || e.code === "KeyS") {
         e.preventDefault();
         setDucking(true);
@@ -710,7 +736,7 @@ export function TechnoraRunnerGame() {
 
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
-    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
@@ -949,6 +975,10 @@ export function TechnoraRunnerGame() {
             ? Math.max(0, Date.now() - g.startedAtMs)
             : 0;
       setFinalRunScore(finalScore);
+      setScore(finalScore);
+      if (scoreTextRef.current) {
+        scoreTextRef.current.textContent = `SCORE ${String(finalScore).padStart(5, "0")}`;
+      }
 
       if (finalScore > g.hiScore) {
         g.hiScore = finalScore;
@@ -981,41 +1011,102 @@ export function TechnoraRunnerGame() {
       }
     };
 
+    const getCachedBg = (
+      cw: number,
+      ch: number,
+      groundY: number,
+      isDarkWorld: boolean
+    ) => {
+      const existing = bgCacheRef.current;
+      if (
+        existing &&
+        existing.w === cw &&
+        existing.h === ch &&
+        existing.groundY === groundY &&
+        existing.isDarkWorld === isDarkWorld
+      ) {
+        return existing.canvas;
+      }
+      const off = document.createElement("canvas");
+      off.width = cw;
+      off.height = ch;
+      const octx = off.getContext("2d", { alpha: false });
+      if (octx) {
+        octx.fillStyle = isDarkWorld ? "#000000" : "#17003a";
+        octx.fillRect(0, 0, cw, ch);
+        octx.strokeStyle = isDarkWorld
+          ? "rgba(255, 255, 255, 0.1)"
+          : "rgba(92, 56, 143, 0.24)";
+        octx.lineWidth = 1;
+        octx.beginPath();
+        for (let gx = 0; gx < cw; gx += 32) {
+          octx.moveTo(gx, 0);
+          octx.lineTo(gx, groundY);
+        }
+        for (let gy = 0; gy < groundY; gy += 32) {
+          octx.moveTo(0, gy);
+          octx.lineTo(cw, gy);
+        }
+        octx.stroke();
+      }
+      bgCacheRef.current = { canvas: off, w: cw, h: ch, groundY, isDarkWorld };
+      return off;
+    };
+
     const tick = (now: number) => {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
+
+      if (document.hidden) {
+        animId = requestAnimationFrame(tick);
+        return;
+      }
 
       const canvas = canvasRef.current;
       if (!canvas) {
         animId = requestAnimationFrame(tick);
         return;
       }
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        animId = requestAnimationFrame(tick);
-        return;
+      if (!ctxRef.current || ctxRef.current.canvas !== canvas) {
+        const created = canvas.getContext("2d", { alpha: false });
+        if (!created) {
+          animId = requestAnimationFrame(tick);
+          return;
+        }
+        created.imageSmoothingEnabled = false;
+        ctxRef.current = created;
       }
+      const ctx = ctxRef.current;
 
       const g = gameRef.current;
       const { w: cw, h: ch, groundY } = dimsRef.current;
       const isPlaying = statusRef.current === "playing";
 
-      // Update particles & floating popups
+      // Update particles (O(1) swap-and-pop removal) & floating popups
       for (let i = g.particles.length - 1; i >= 0; i--) {
         const p = g.particles[i];
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.life -= dt;
-        if (p.life <= 0) g.particles.splice(i, 1);
+        if (p.life <= 0) {
+          const last = g.particles.length - 1;
+          if (i !== last) g.particles[i] = g.particles[last];
+          g.particles.pop();
+        }
       }
       for (let i = g.popups.length - 1; i >= 0; i--) {
         const pop = g.popups[i];
         pop.y -= 28 * dt;
         pop.life -= dt;
-        if (pop.life <= 0) g.popups.splice(i, 1);
+        if (pop.life <= 0) {
+          const last = g.popups.length - 1;
+          if (i !== last) g.popups[i] = g.popups[last];
+          g.popups.pop();
+        }
       }
 
-      if (isPlaying && !document.hidden) {
+      let didHit = false;
+      if (isPlaying) {
         if (g.rng === null) {
           // Wait briefly for server session seed before advancing tick 0
           g.runTimer += dt;
@@ -1035,22 +1126,30 @@ export function TechnoraRunnerGame() {
           const wallElapsedMs = Math.max(0, Date.now() - g.startedAtMs);
           if (g.simulatedTimeMs <= wallElapsedMs + 1500) {
             g.accumulator = Math.min(g.accumulator + dt, FIXED_DT * 4);
-            let didHit = false;
 
             while (g.accumulator >= FIXED_DT && !g.sim.gameOver) {
+              g.prevPlayerY = g.sim.playerY;
               g.accumulator -= FIXED_DT;
               g.simulatedTimeMs += FIXED_DT * 1000;
               g.activeElapsedMs += FIXED_DT * 1000;
 
               const tickInputs: SimInputCode[] = [];
-              if (g.pendingJump) {
+              const bufferedJumpReady =
+                g.sim.isGrounded &&
+                g.jumpBufferUntilMs > 0 &&
+                now <= g.jumpBufferUntilMs;
+              if (g.pendingJump || bufferedJumpReady) {
                 g.pendingJump = false;
                 if (g.sim.isGrounded && g.inputLog.length < MAX_INPUT_EVENTS) {
+                  g.jumpBufferUntilMs = 0;
                   tickInputs.push(1);
                   g.inputLog.push([g.sim.tickIdx, 1]);
                 }
               }
-              if (g.desiredDuck !== g.appliedDuck && g.inputLog.length < MAX_INPUT_EVENTS) {
+              if (
+                g.desiredDuck !== g.appliedDuck &&
+                g.inputLog.length < MAX_INPUT_EVENTS
+              ) {
                 const code: SimInputCode = g.desiredDuck ? 2 : 3;
                 tickInputs.push(code);
                 g.inputLog.push([g.sim.tickIdx, code]);
@@ -1129,10 +1228,14 @@ export function TechnoraRunnerGame() {
             g.obstacles = g.sim.obstacles;
             g.coins = g.sim.coins;
 
-            const currentScore = Math.floor(g.sim.distance / 14) + g.sim.bonusScore;
+            // Update DOM score directly to avoid ~56 React re-renders/sec during play
+            const currentScore =
+              Math.floor(g.sim.distance / 14) + g.sim.bonusScore;
             if (currentScore !== g.lastDisplayedScore) {
               g.lastDisplayedScore = currentScore;
-              setScore(currentScore);
+              if (scoreTextRef.current) {
+                scoreTextRef.current.textContent = `SCORE ${String(currentScore).padStart(5, "0")}`;
+              }
             }
 
             const starMult = g.sim.worldPhase === 1 ? 2.4 : 1;
@@ -1177,40 +1280,40 @@ export function TechnoraRunnerGame() {
         }
       }
 
-      // --- RENDER ---
+      // --- RENDER (with sub-tick interpolation for silky 90Hz/120Hz/144Hz motion) ---
       const isDarkWorld = g.worldPhase === 1;
-      ctx.fillStyle = isDarkWorld ? "#000000" : "#17003a";
-      ctx.fillRect(0, 0, cw, ch);
+      const alpha =
+        isPlaying && g.rng !== null && !didHit
+          ? Math.min(1, g.accumulator / FIXED_DT)
+          : 1;
+      const renderShiftX =
+        isPlaying && g.rng !== null && !didHit
+          ? -g.sim.speed * g.accumulator
+          : 0;
+      const renderPlayerY =
+        isPlaying && g.rng !== null && !didHit
+          ? g.prevPlayerY + (g.sim.playerY - g.prevPlayerY) * alpha
+          : g.playerY;
+      const renderGroundOffset =
+        isPlaying && g.rng !== null && !didHit
+          ? (g.groundOffset + g.sim.speed * g.accumulator) % 32
+          : g.groundOffset;
 
-      ctx.strokeStyle = isDarkWorld
-        ? "rgba(255, 255, 255, 0.1)"
-        : "rgba(92, 56, 143, 0.24)";
-      ctx.lineWidth = 1;
-      for (let gx = 0; gx < cw; gx += 32) {
-        ctx.beginPath();
-        ctx.moveTo(gx, 0);
-        ctx.lineTo(gx, groundY);
-        ctx.stroke();
-      }
-      for (let gy = 0; gy < groundY; gy += 32) {
-        ctx.beginPath();
-        ctx.moveTo(0, gy);
-        ctx.lineTo(cw, gy);
-        ctx.stroke();
-      }
+      ctx.drawImage(getCachedBg(cw, ch, groundY, isDarkWorld), 0, 0);
 
       for (const s of g.stars) {
         ctx.fillStyle = isDarkWorld ? "rgba(255, 255, 255, 0.7)" : s.color;
-        ctx.fillRect(Math.floor(s.x), Math.floor(s.y), s.size, s.size);
+        ctx.fillRect(s.x | 0, s.y | 0, s.size, s.size);
       }
 
-      // Ground line (broken cleanly across potholes)
+      // Ground line
       ctx.fillStyle = isDarkWorld ? "#ffffff" : "#cbf838";
       ctx.fillRect(0, groundY, cw, 2);
 
-      // Ground pebbles
+      // Ground pebbles (smooth sub-tick glide)
       ctx.fillStyle = isDarkWorld ? "rgba(255, 255, 255, 0.55)" : "#5c388f";
-      for (let dx = -Math.floor(g.groundOffset); dx < cw; dx += 32) {
+      const startDx = -(renderGroundOffset | 0);
+      for (let dx = startDx; dx < cw; dx += 32) {
         ctx.fillRect(dx, groundY + 8, 10, 2);
         ctx.fillRect(dx + 18, groundY + 14, 6, 2);
       }
@@ -1218,7 +1321,6 @@ export function TechnoraRunnerGame() {
       if (g.worldBannerTimer > 0) {
         const worldNum =
           Math.floor((Math.floor(g.distance / 14) + g.bonusScore) / 10000) + 1;
-        ctx.save();
         ctx.globalAlpha = Math.min(1, g.worldBannerTimer);
         ctx.font = "bold 12px monospace";
         ctx.textAlign = "center";
@@ -1228,22 +1330,27 @@ export function TechnoraRunnerGame() {
           Math.round(cw / 2),
           26
         );
-        ctx.restore();
+        ctx.textAlign = "start";
+        ctx.globalAlpha = 1;
       }
 
-      // Draw potholes over the ground line, then other obstacles
+      // Draw potholes, obstacles, and coins with smooth sub-tick horizontal glide
+      ctx.save();
+      if (renderShiftX !== 0) {
+        ctx.translate(renderShiftX, 0);
+      }
       for (const obs of g.obstacles) {
         drawObstacle(ctx, obs, isDarkWorld);
       }
-
       for (const coin of g.coins) {
         drawCoin(ctx, coin, isDarkWorld);
       }
+      ctx.restore();
 
       drawMascot(
         ctx,
         PLAYER_X,
-        g.playerY,
+        Math.round(renderPlayerY),
         g.isDucking && g.isGrounded,
         isPlaying ? g.runFrame : 0,
         statusRef.current === "gameover"
@@ -1255,8 +1362,6 @@ export function TechnoraRunnerGame() {
         ctx.globalAlpha = Math.max(0, p.life * 2);
         ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
       }
-      ctx.globalAlpha = 1;
-
       if (g.popups.length > 0) {
         ctx.font = "bold 11px monospace";
         ctx.fillStyle = "#cbf838";
@@ -1264,8 +1369,8 @@ export function TechnoraRunnerGame() {
           ctx.globalAlpha = Math.max(0, pop.life * 1.5);
           ctx.fillText(pop.text, Math.round(pop.x - 10), Math.round(pop.y));
         }
-        ctx.globalAlpha = 1;
       }
+      ctx.globalAlpha = 1;
 
       animId = requestAnimationFrame(tick);
     };
@@ -1333,6 +1438,7 @@ export function TechnoraRunnerGame() {
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <span className="inline-block w-2 h-2 bg-[#cbf838] animate-pulse shrink-0" />
             <span
+              ref={scoreTextRef}
               className="text-[#cbf838] text-[11px] sm:text-sm tracking-wider uppercase truncate"
               style={{ fontFamily: "var(--font-pixel)" }}
             >
