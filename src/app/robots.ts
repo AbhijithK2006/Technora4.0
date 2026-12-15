@@ -20,6 +20,5 @@ export default function robots(): MetadataRoute.Robots {
       },
     ],
     sitemap: "https://www.technorafest.com/sitemap.xml",
-    host: "https://www.technorafest.com",
   };
 }
