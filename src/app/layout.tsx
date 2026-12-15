@@ -36,6 +36,11 @@ export const metadata: Metadata = {
     "hackathon",
     "Vazhayur",
   ],
+  verification: {
+    other: {
+      "msvalidate.01": "F65C5F1D0D97323EA60EDB2B9E084E84",
+    },
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
