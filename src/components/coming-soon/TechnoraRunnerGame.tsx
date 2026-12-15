@@ -1,25 +1,31 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  BASE_SPEED,
+  DESKTOP_DIMS,
+  FIXED_DT,
+  MASCOT_H,
+  MASCOT_PX,
+  MASCOT_W,
+  MAX_INPUT_EVENTS,
+  MOBILE_DIMS,
+  PLAYER_X,
+  createInitialSimState,
+  getDimsForMode,
+  mulberry32,
+  stepSimTick,
+  type SeededCoin,
+  type SeededObstacle,
+  type SimInputCode,
+  type SimInputEvent,
+  type ViewportMode,
+} from "@/lib/gameSimulation";
 
 type GameStatus = "idle" | "playing" | "gameover";
 
-interface Obstacle {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  kind: "spike-single" | "spike-double" | "server" | "drone" | "pothole" | "ufo";
-  animPhase?: number;
-}
-
-interface Coin {
-  x: number;
-  y: number;
-  radius: number;
-  phase: number;
-  collected: boolean;
-}
+type Obstacle = SeededObstacle;
+type Coin = SeededCoin;
 
 interface Particle {
   x: number;
@@ -46,22 +52,9 @@ interface Star {
   color: string;
 }
 
-const DESKTOP_DIMS = { w: 860, h: 195, groundY: 160 };
-const MOBILE_DIMS = { w: 440, h: 220, groundY: 185 };
-
-const MASCOT_PX = 4; // 11x8 grid -> 44x32 px
-const MASCOT_W = 11 * MASCOT_PX; // 44
-const MASCOT_H = 8 * MASCOT_PX; // 32
-const PLAYER_X = 68;
-
-const GRAVITY = 2150;
-const JUMP_VELOCITY = -710;
-const FAST_FALL_GRAVITY = 4200;
-const BASE_SPEED = 350;
-const MAX_SPEED = 780;
-
 const PERSONAL_NAME_KEY = "technora_player_name";
 const PERSONAL_HI_KEY = "technora_personal_hi_score";
+const PERSONAL_KEY_STORAGE = "technora_player_key";
 
 interface HighScoreEntry {
   name: string;
@@ -92,7 +85,11 @@ interface GameSessionData {
   token: string;
   sessionId: string;
   nonce: string;
+  seed: number;
+  viewportMode: ViewportMode;
   startedAt: number;
+  personalHi?: number;
+  reservedName?: string | null;
 }
 
 async function computeSha256Hex(input: string): Promise<string> {
@@ -107,7 +104,6 @@ export function TechnoraRunnerGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [status, setStatus] = useState<GameStatus>("idle");
   const [score, setScore] = useState(0);
-  const [hiScore, setHiScore] = useState(0);
   const [personalHi, setPersonalHi] = useState(0);
   const [muted, setMuted] = useState(false);
   const [leaderboard, setLeaderboard] = useState<HighScoreEntry[]>([]);
@@ -129,15 +125,26 @@ export function TechnoraRunnerGame() {
   const statusRef = useRef<GameStatus>("idle");
   const mutedRef = useRef(false);
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const dimsRef = useRef(DESKTOP_DIMS);
+  const dimsRef = useRef<{ w: number; h: number; groundY: number }>({
+    ...DESKTOP_DIMS,
+  });
   const leaderboardRef = useRef<HighScoreEntry[]>([]);
   const reservedNameRef = useRef("");
+  const needsNameSaveRef = useRef(false);
   const sessionRef = useRef<GameSessionData | null>(null);
   const sessionPromiseRef = useRef<Promise<GameSessionData | null> | null>(
     null
   );
 
   const gameRef = useRef({
+    sim: createInitialSimState("desktop"),
+    viewportMode: "desktop" as ViewportMode,
+    pendingJump: false,
+    desiredDuck: false,
+    appliedDuck: false,
+    accumulator: 0,
+    inputLog: [] as SimInputEvent[],
+    lastDisplayedScore: 0,
     playerY: DESKTOP_DIMS.groundY - MASCOT_H,
     playerVy: 0,
     isGrounded: true,
@@ -147,13 +154,24 @@ export function TechnoraRunnerGame() {
     bonusScore: 0,
     coinsCollected: 0,
     jumps: 0,
+    obstaclesPassed: 0,
+    simulatedTimeMs: 0,
+    activeElapsedMs: 0,
+    hiddenAtMs: 0,
+    lastCheckpointMs: 0,
     startedAtMs: 0,
     runDurationMs: 0,
     lastMilestone: 0,
+    worldPhase: 0,
+    worldBannerTimer: 0,
     runTimer: 0,
     runFrame: 0,
     groundOffset: 0,
-    spawnTimer: 0.9,
+    spawnTimer: 0.75,
+    minDistBeforeNextSpawn: 0,
+    distSinceLastSpawn: 0,
+    waveIdx: 0,
+    rng: null as (() => number) | null,
     obstacles: [] as Obstacle[],
     coins: [] as Coin[],
     particles: [] as Particle[],
@@ -167,6 +185,10 @@ export function TechnoraRunnerGame() {
   }, [muted]);
 
   useEffect(() => {
+    needsNameSaveRef.current = needsNameSave;
+  }, [needsNameSave]);
+
+  useEffect(() => {
     window.dispatchEvent(
       new CustomEvent("technora-game-playing", { detail: status === "playing" })
     );
@@ -175,6 +197,8 @@ export function TechnoraRunnerGame() {
   // Sync responsive canvas dimensions for mobile vs desktop
   useEffect(() => {
     const syncDims = () => {
+      // Lock simulation dimensions while a run is actively playing to prevent replay desync
+      if (statusRef.current === "playing") return;
       const next = window.innerWidth < 640 ? MOBILE_DIMS : DESKTOP_DIMS;
       const prev = dimsRef.current;
       dimsRef.current = next;
@@ -185,6 +209,7 @@ export function TechnoraRunnerGame() {
       }
       if (gameRef.current.isGrounded || prev.groundY !== next.groundY) {
         gameRef.current.playerY = next.groundY - MASCOT_H;
+        gameRef.current.sim.playerY = next.groundY - MASCOT_H;
       }
     };
     syncDims();
@@ -216,12 +241,34 @@ export function TechnoraRunnerGame() {
         const top = entries[0]?.score ?? 0;
         if (top > 0) {
           gameRef.current.hiScore = top;
-          setHiScore(top);
         }
       }
       if (data.me) {
         setMyBoardEntry(data.me);
         setPlayerRank(data.me.rank);
+        // Hydrate personalHi & reservedName from Neon when localStorage was cleared
+        if (!reservedNameRef.current && data.me.name) {
+          const clean = data.me.name.trim().toUpperCase();
+          reservedNameRef.current = clean;
+          setPlayerName(clean);
+          setHasSavedName(true);
+          try {
+            localStorage.setItem(PERSONAL_NAME_KEY, clean);
+          } catch {
+            // ignore
+          }
+        }
+        if (data.me.score > 0) {
+          setPersonalHi((prev) => {
+            const next = Math.max(prev, data.me!.score);
+            try {
+              localStorage.setItem(PERSONAL_HI_KEY, String(next));
+            } catch {
+              // ignore
+            }
+            return next;
+          });
+        }
       }
     } catch {
       // ignore network errors and keep cached/local board
@@ -332,7 +379,25 @@ export function TechnoraRunnerGame() {
 
   const resetAndStart = useCallback(() => {
     const g = gameRef.current;
-    g.playerY = dimsRef.current.groundY - MASCOT_H;
+    const viewportMode: ViewportMode =
+      window.innerWidth < 640 ? "mobile" : "desktop";
+    const dims = getDimsForMode(viewportMode);
+    dimsRef.current = dims;
+    const canvas = canvasRef.current;
+    if (canvas && (canvas.width !== dims.w || canvas.height !== dims.h)) {
+      canvas.width = dims.w;
+      canvas.height = dims.h;
+    }
+
+    g.viewportMode = viewportMode;
+    g.sim = createInitialSimState(viewportMode);
+    g.pendingJump = false;
+    g.desiredDuck = false;
+    g.appliedDuck = false;
+    g.accumulator = 0;
+    g.inputLog = [];
+    g.lastDisplayedScore = 0;
+    g.playerY = dims.groundY - MASCOT_H;
     g.playerVy = 0;
     g.isGrounded = true;
     g.isDucking = false;
@@ -341,9 +406,16 @@ export function TechnoraRunnerGame() {
     g.bonusScore = 0;
     g.coinsCollected = 0;
     g.jumps = 0;
-    g.startedAtMs = Date.now();
+    g.obstaclesPassed = 0;
+    g.simulatedTimeMs = 0;
+    g.activeElapsedMs = 0;
+    g.hiddenAtMs = 0;
+    g.lastCheckpointMs = 0;
+    g.startedAtMs = 0;
     g.runDurationMs = 0;
     g.lastMilestone = 0;
+    g.worldPhase = 0;
+    g.worldBannerTimer = 0;
     g.runTimer = 0;
     g.runFrame = 0;
     g.obstacles = [];
@@ -351,6 +423,10 @@ export function TechnoraRunnerGame() {
     g.particles = [];
     g.popups = [];
     g.spawnTimer = 0.75;
+    g.minDistBeforeNextSpawn = 0;
+    g.distSinceLastSpawn = 0;
+    g.waveIdx = 0;
+    g.rng = null;
     statusRef.current = "playing";
     setStatus("playing");
     setScore(0);
@@ -360,17 +436,54 @@ export function TechnoraRunnerGame() {
     setPlayerRank(null);
     playTone(520, 0.07, "square");
 
-    // Request a fresh single-use signed game session from the server
+    // Request a fresh single-use signed game session + deterministic seed from the server
     sessionRef.current = null;
     sessionPromiseRef.current = fetch("/api/game/start", {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       cache: "no-store",
+      body: JSON.stringify({ viewportMode }),
     })
       .then(async (res) => {
         if (!res.ok) return null;
         const data = (await res.json()) as GameSessionData;
-        if (data?.token && data?.sessionId && data?.nonce) {
+        if (
+          data?.token &&
+          data?.sessionId &&
+          data?.nonce &&
+          typeof data.seed === "number"
+        ) {
           sessionRef.current = data;
+          const serverMode: ViewportMode =
+            data.viewportMode === "mobile" ? "mobile" : "desktop";
+          g.viewportMode = serverMode;
+          g.sim = createInitialSimState(serverMode);
+          dimsRef.current = getDimsForMode(serverMode);
+          g.startedAtMs = Date.now();
+          g.rng = mulberry32(data.seed);
+          if (data.reservedName && !reservedNameRef.current) {
+            const clean = data.reservedName.trim().toUpperCase();
+            reservedNameRef.current = clean;
+            setPlayerName(clean);
+            setHasSavedName(true);
+            try {
+              localStorage.setItem(PERSONAL_NAME_KEY, clean);
+            } catch {
+              // ignore
+            }
+          }
+          if (typeof data.personalHi === "number" && data.personalHi > 0) {
+            const dbHi = data.personalHi;
+            setPersonalHi((prev) => {
+              const next = Math.max(prev, dbHi);
+              try {
+                localStorage.setItem(PERSONAL_HI_KEY, String(next));
+              } catch {
+                // ignore
+              }
+              return next;
+            });
+          }
           return data;
         }
         return null;
@@ -390,7 +503,7 @@ export function TechnoraRunnerGame() {
           .trim()
           .toUpperCase()
           .replace(/[^A-Z0-9 _-]/g, "")
-          .slice(0, 12) || "PLAYER 01";
+          .slice(0, isNewReservation ? 12 : 14) || "PLAYER 01";
 
       setSavingScore(true);
       setSaveError("");
@@ -406,17 +519,21 @@ export function TechnoraRunnerGame() {
           return;
         }
 
-        // Consume client reference immediately to prevent replay
-        sessionRef.current = null;
-        sessionPromiseRef.current = null;
-
         const g = gameRef.current;
         const durationMs = Math.max(0, Math.round(g.runDurationMs));
-        const coinsCollected = Math.max(0, Math.floor(g.coinsCollected));
-        const jumps = Math.max(0, Math.floor(g.jumps));
+        const totalTicks = Math.max(0, Math.floor(g.sim.tickIdx));
+        const inputLog = g.inputLog.slice(0, MAX_INPUT_EVENTS);
 
+        let storedPlayerKey = "";
+        try {
+          storedPlayerKey = localStorage.getItem(PERSONAL_KEY_STORAGE) ?? "";
+        } catch {
+          storedPlayerKey = "";
+        }
+
+        const inputDigest = await computeSha256Hex(JSON.stringify(inputLog));
         const proof = await computeSha256Hex(
-          `${activeSession.sessionId}:${activeSession.nonce}:${scoreToSave}:${coinsCollected}:${jumps}:${durationMs}`
+          `${activeSession.sessionId}:${activeSession.nonce}:${activeSession.seed}:${activeSession.viewportMode}:${totalTicks}:${inputDigest}:${scoreToSave}:${durationMs}`
         );
 
         const res = await fetch("/api/leaderboard", {
@@ -426,9 +543,10 @@ export function TechnoraRunnerGame() {
             name: cleanName,
             score: scoreToSave,
             isNewReservation,
+            playerKey: storedPlayerKey,
             token: activeSession.token,
-            coinsCollected,
-            jumps,
+            totalTicks,
+            inputLog,
             durationMs,
             proof,
           }),
@@ -438,14 +556,27 @@ export function TechnoraRunnerGame() {
           const errBody = (await res.json().catch(() => ({}))) as {
             error?: string;
           };
-          setSaveError(
-            errBody.error?.toUpperCase() || "COULD NOT SAVE TO NEON DB"
-          );
+          const errMsg = errBody.error?.toUpperCase() || "COULD NOT SAVE TO NEON DB";
+          // Only drop client session reference if server permanently consumed or rejected it
+          if (
+            errMsg.includes("ALREADY CONSUMED") ||
+            errMsg.includes("EXPIRED") ||
+            errMsg.includes("NOT FOUND")
+          ) {
+            sessionRef.current = null;
+            sessionPromiseRef.current = null;
+          }
+          setSaveError(errMsg);
           return;
         }
 
+        // Consume client reference on successful save
+        sessionRef.current = null;
+        sessionPromiseRef.current = null;
+
         const data = (await res.json()) as {
           name?: string;
+          playerKey?: string;
           entries?: HighScoreEntry[];
           rank?: number;
           me?: { name: string; score: number; rank: number } | null;
@@ -462,6 +593,9 @@ export function TechnoraRunnerGame() {
 
         try {
           localStorage.setItem(PERSONAL_NAME_KEY, assignedName);
+          if (typeof data.playerKey === "string" && data.playerKey) {
+            localStorage.setItem(PERSONAL_KEY_STORAGE, data.playerKey);
+          }
           const prevPersonal = parseInt(
             localStorage.getItem(PERSONAL_HI_KEY) ?? "0",
             10
@@ -481,7 +615,6 @@ export function TechnoraRunnerGame() {
           setLeaderboard(data.entries);
           const best = data.entries[0]?.score ?? scoreToSave;
           gameRef.current.hiScore = best;
-          setHiScore(best);
         }
         if (typeof data.rank === "number") {
           setPlayerRank(data.rank);
@@ -514,29 +647,21 @@ export function TechnoraRunnerGame() {
   const triggerJump = useCallback(() => {
     const current = statusRef.current;
     if (current === "idle" || current === "gameover") {
+      if (current === "gameover" && needsNameSaveRef.current) {
+        return;
+      }
       resetAndStart();
       return;
     }
     const g = gameRef.current;
-    if (g.isGrounded) {
-      g.playerVy = JUMP_VELOCITY;
-      g.isGrounded = false;
-      g.isDucking = false;
-      g.jumps += 1;
-      spawnParticles(
-        PLAYER_X + MASCOT_W * 0.4,
-        dimsRef.current.groundY - 2,
-        "#5c388f",
-        5,
-        35
-      );
-      playTone(580, 0.08, "square");
+    if (g.rng && g.sim.isGrounded) {
+      g.pendingJump = true;
     }
-  }, [playTone, resetAndStart]);
+  }, [resetAndStart]);
 
   const setDucking = useCallback((duck: boolean) => {
     if (statusRef.current !== "playing") return;
-    gameRef.current.isDucking = duck;
+    gameRef.current.desiredDuck = duck;
   }, []);
 
   // Keyboard & global one-touch controls
@@ -550,7 +675,11 @@ export function TechnoraRunnerGame() {
       } else if (e.code === "ArrowDown" || e.code === "KeyS") {
         e.preventDefault();
         setDucking(true);
-      } else if (e.code === "KeyR" && statusRef.current === "gameover") {
+      } else if (
+        e.code === "KeyR" &&
+        statusRef.current === "gameover" &&
+        !needsNameSaveRef.current
+      ) {
         e.preventDefault();
         resetAndStart();
       }
@@ -582,142 +711,6 @@ export function TechnoraRunnerGame() {
   useEffect(() => {
     let animId = 0;
     let lastTime = performance.now();
-
-    const spawnObstacleAndCoins = () => {
-      const g = gameRef.current;
-      const { w: cw, groundY } = dimsRef.current;
-      const currentScore = Math.floor(g.distance / 14) + g.bonusScore;
-      const roll = Math.random();
-      const spawnX = cw + 24;
-
-      if (roll < 0.22) {
-        // Pothole in the ground
-        const pitW = 46 + Math.floor(Math.random() * 14);
-        g.obstacles.push({
-          x: spawnX,
-          y: groundY,
-          width: pitW,
-          height: 22,
-          kind: "pothole",
-        });
-        // Arc of 2 coins along the natural jump parabola above the pothole
-        if (Math.random() < 0.8) {
-          g.coins.push(
-            {
-              x: spawnX + pitW * 0.25,
-              y: groundY - 92,
-              radius: 7,
-              phase: 0,
-              collected: false,
-            },
-            {
-              x: spawnX + pitW * 0.75,
-              y: groundY - 92,
-              radius: 7,
-              phase: 0.6,
-              collected: false,
-            }
-          );
-        }
-      } else if (roll < 0.42 && currentScore >= 60) {
-        // UFO hovering at mid or high altitude
-        const high = Math.random() < 0.45;
-        g.obstacles.push({
-          x: spawnX,
-          y: high ? groundY - 64 : groundY - 40,
-          width: 44,
-          height: 20,
-          kind: "ufo",
-          animPhase: 0,
-        });
-        if (!high && Math.random() < 0.7) {
-          g.coins.push({
-            x: spawnX + 22,
-            y: groundY - 98,
-            radius: 7,
-            phase: 0.3,
-            collected: false,
-          });
-        }
-      } else if (roll < 0.58 && currentScore >= 120) {
-        // Flying drone
-        const high = Math.random() < 0.5;
-        g.obstacles.push({
-          x: spawnX,
-          y: high ? groundY - 56 : groundY - 34,
-          width: 34,
-          height: 20,
-          kind: "drone",
-          animPhase: 0,
-        });
-      } else if (roll < 0.76) {
-        g.obstacles.push({
-          x: spawnX,
-          y: groundY - 34,
-          width: 22,
-          height: 34,
-          kind: "spike-single",
-        });
-        if (Math.random() < 0.7) {
-          g.coins.push({
-            x: spawnX + 11,
-            y: groundY - 94,
-            radius: 7,
-            phase: 0,
-            collected: false,
-          });
-        }
-      } else if (roll < 0.9) {
-        g.obstacles.push({
-          x: spawnX,
-          y: groundY - 36,
-          width: 42,
-          height: 36,
-          kind: "spike-double",
-        });
-        if (Math.random() < 0.7) {
-          g.coins.push({
-            x: spawnX + 21,
-            y: groundY - 98,
-            radius: 7,
-            phase: 0.2,
-            collected: false,
-          });
-        }
-      } else {
-        g.obstacles.push({
-          x: spawnX,
-          y: groundY - 46,
-          width: 28,
-          height: 46,
-          kind: "server",
-        });
-        if (Math.random() < 0.7) {
-          g.coins.push({
-            x: spawnX + 14,
-            y: groundY - 102,
-            radius: 7,
-            phase: 0.4,
-            collected: false,
-          });
-        }
-      }
-
-      // Ground coin trail between obstacles
-      if (Math.random() < 0.55) {
-        const coinBaseX = spawnX + 105;
-        const count = Math.random() < 0.5 ? 2 : 3;
-        for (let c = 0; c < count; c++) {
-          g.coins.push({
-            x: coinBaseX + c * 24,
-            y: groundY - 18,
-            radius: 7,
-            phase: c * 0.5,
-            collected: false,
-          });
-        }
-      }
-    };
 
     const drawMascot = (
       ctx: CanvasRenderingContext2D,
@@ -757,50 +750,62 @@ export function TechnoraRunnerGame() {
       ctx.restore();
     };
 
-    const drawObstacle = (ctx: CanvasRenderingContext2D, obs: Obstacle) => {
+    const drawObstacle = (
+      ctx: CanvasRenderingContext2D,
+      obs: Obstacle,
+      isDarkWorld: boolean
+    ) => {
       if (obs.kind === "pothole") {
-        // Dark abyss pit breaking the ground line
-        ctx.fillStyle = "#0a001c";
+        // Dark abyss pit breaking the ground line with clear high-contrast edges
+        ctx.fillStyle = isDarkWorld ? "#000000" : "#080014";
         ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
         // Hazard rims on left & right lip
-        ctx.fillStyle = "#ff3864";
-        ctx.fillRect(obs.x, obs.y, 4, 4);
-        ctx.fillRect(obs.x + obs.width - 4, obs.y, 4, 4);
-        ctx.fillStyle = "#5c388f";
-        ctx.fillRect(obs.x, obs.y + 4, 2, obs.height - 4);
-        ctx.fillRect(obs.x + obs.width - 2, obs.y + 4, 2, obs.height - 4);
+        ctx.fillStyle = isDarkWorld ? "#ffffff" : "#ff3864";
+        ctx.fillRect(obs.x, obs.y, 4, 6);
+        ctx.fillRect(obs.x + obs.width - 4, obs.y, 4, 6);
+        ctx.fillStyle = isDarkWorld ? "#ffffff" : "#cbf838";
+        ctx.fillRect(obs.x, obs.y + 6, 2, obs.height - 6);
+        ctx.fillRect(obs.x + obs.width - 2, obs.y + 6, 2, obs.height - 6);
       } else if (obs.kind === "ufo") {
         const hover = Math.sin((obs.animPhase ?? 0) * 1.4) * 2.5;
         const uy = Math.round(obs.y + hover);
         // Tractor beam shimmer
-        ctx.fillStyle = "rgba(203, 248, 56, 0.14)";
+        ctx.fillStyle = isDarkWorld
+          ? "rgba(255, 255, 255, 0.14)"
+          : "rgba(203, 248, 56, 0.14)";
         ctx.fillRect(obs.x + 12, uy + 16, 20, 14);
         // Glass dome
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(obs.x + 14, uy, 16, 6);
-        ctx.fillStyle = "#5c388f";
+        ctx.fillStyle = isDarkWorld ? "#000000" : "#5c388f";
         ctx.fillRect(obs.x + 16, uy + 2, 12, 4);
         // Saucer hull
-        ctx.fillStyle = "#cbf838";
+        ctx.fillStyle = isDarkWorld ? "#ffffff" : "#cbf838";
         ctx.fillRect(obs.x + 4, uy + 6, 36, 6);
         ctx.fillRect(obs.x, uy + 8, 44, 4);
         // Blinking hull lights
         const blink = Math.floor(obs.animPhase ?? 0) % 2 === 0;
-        ctx.fillStyle = blink ? "#ff3864" : "#17003a";
+        ctx.fillStyle = isDarkWorld
+          ? blink
+            ? "#000000"
+            : "#ffffff"
+          : blink
+            ? "#ff3864"
+            : "#17003a";
         ctx.fillRect(obs.x + 8, uy + 9, 4, 3);
         ctx.fillRect(obs.x + 20, uy + 9, 4, 3);
         ctx.fillRect(obs.x + 32, uy + 9, 4, 3);
         // Under-pod
-        ctx.fillStyle = "#5c388f";
+        ctx.fillStyle = isDarkWorld ? "#ffffff" : "#5c388f";
         ctx.fillRect(obs.x + 14, uy + 12, 16, 4);
       } else if (obs.kind === "spike-single") {
-        ctx.fillStyle = "#cbf838";
+        ctx.fillStyle = isDarkWorld ? "#ffffff" : "#cbf838";
         ctx.fillRect(obs.x + 8, obs.y, 6, obs.height);
         ctx.fillRect(obs.x + 2, obs.y + 10, 6, 14);
         ctx.fillRect(obs.x + 14, obs.y + 14, 6, 12);
         ctx.fillRect(obs.x + 4, obs.y + 22, 14, 4);
       } else if (obs.kind === "spike-double") {
-        ctx.fillStyle = "#cbf838";
+        ctx.fillStyle = isDarkWorld ? "#ffffff" : "#cbf838";
         ctx.fillRect(obs.x + 6, obs.y + 4, 6, obs.height - 4);
         ctx.fillRect(obs.x, obs.y + 14, 6, 12);
         ctx.fillRect(obs.x + 12, obs.y + 16, 6, 10);
@@ -809,24 +814,72 @@ export function TechnoraRunnerGame() {
         ctx.fillRect(obs.x + 20, obs.y + 10, 6, 14);
         ctx.fillRect(obs.x + 32, obs.y + 12, 6, 12);
       } else if (obs.kind === "server") {
-        ctx.fillStyle = "#3c206a";
+        ctx.fillStyle = isDarkWorld ? "#000000" : "#3c206a";
         ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
-        ctx.strokeStyle = "#cbf838";
+        ctx.strokeStyle = isDarkWorld ? "#ffffff" : "#cbf838";
         ctx.lineWidth = 2;
         ctx.strokeRect(obs.x + 1, obs.y + 1, obs.width - 2, obs.height - 2);
-        ctx.fillStyle = "#cbf838";
+        ctx.fillStyle = isDarkWorld ? "#ffffff" : "#cbf838";
         ctx.fillRect(obs.x + 6, obs.y + 8, 16, 4);
         ctx.fillRect(obs.x + 6, obs.y + 18, 16, 4);
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(obs.x + 6, obs.y + 28, 6, 4);
+      } else if (obs.kind === "building") {
+        const targetH = obs.targetHeight ?? obs.height;
+        const isRising = obs.height < targetH - 0.5;
+        const baseGroundY = obs.y + obs.height;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(obs.x - 4, 0, obs.width + 8, baseGroundY);
+        ctx.clip();
+
+        // Building body
+        ctx.fillStyle = isDarkWorld ? "#000000" : "#2d1458";
+        ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+
+        // Building outline
+        ctx.strokeStyle = isDarkWorld ? "#ffffff" : "#cbf838";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(obs.x + 1, obs.y + 1, obs.width - 2, obs.height);
+
+        // Rooftop parapet / antenna spire
+        ctx.fillStyle = isDarkWorld ? "#ffffff" : "#cbf838";
+        ctx.fillRect(obs.x + 4, obs.y - 3, obs.width - 8, 3);
+        const spireX = Math.round(obs.x + obs.width / 2 - 1);
+        ctx.fillRect(spireX, obs.y - 9, 2, 6);
+
+        // Pixel windows emerging from the ground as it rises
+        const cols = obs.width >= 36 ? 3 : 2;
+        const gapX = Math.floor((obs.width - 10 - cols * 4) / Math.max(1, cols - 1));
+        for (let wy = obs.y + 7; wy < baseGroundY - 6; wy += 10) {
+          for (let c = 0; c < cols; c++) {
+            const wx = obs.x + 5 + c * (4 + gapX);
+            const lit = (Math.floor((wy - obs.y) / 10) + c) % 3 !== 0;
+            ctx.fillStyle = lit
+              ? isDarkWorld
+                ? "#ffffff"
+                : "#cbf838"
+              : isDarkWorld
+              ? "rgba(255, 255, 255, 0.25)"
+              : "#5c388f";
+            ctx.fillRect(wx, wy, 4, 5);
+          }
+        }
+        ctx.restore();
+
+        // Ground-rise highlight while emerging
+        if (isRising) {
+          ctx.fillStyle = isDarkWorld ? "#ffffff" : "#cbf838";
+          ctx.fillRect(obs.x - 3, baseGroundY - 2, obs.width + 6, 2);
+        }
       } else if (obs.kind === "drone") {
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(obs.x + 6, obs.y + 6, 22, 8);
-        ctx.fillStyle = "#cbf838";
+        ctx.fillStyle = isDarkWorld ? "#ffffff" : "#cbf838";
         ctx.fillRect(obs.x + 2, obs.y + 8, 4, 4);
         ctx.fillRect(obs.x + 28, obs.y + 8, 4, 4);
         const wingUp = Math.floor(obs.animPhase ?? 0) % 2 === 0;
-        ctx.fillStyle = "#5c388f";
+        ctx.fillStyle = isDarkWorld ? "#ffffff" : "#5c388f";
         if (wingUp) {
           ctx.fillRect(obs.x + 10, obs.y, 14, 6);
         } else {
@@ -835,7 +888,11 @@ export function TechnoraRunnerGame() {
       }
     };
 
-    const drawCoin = (ctx: CanvasRenderingContext2D, coin: Coin) => {
+    const drawCoin = (
+      ctx: CanvasRenderingContext2D,
+      coin: Coin,
+      isDarkWorld: boolean
+    ) => {
       const spin = Math.abs(Math.cos(coin.phase));
       const bob = Math.sin(coin.phase * 1.3) * 2.5;
       const w = Math.max(4, Math.round(12 * spin));
@@ -844,17 +901,72 @@ export function TechnoraRunnerGame() {
       const cy = Math.round(coin.y - h / 2 + bob);
 
       // Outer glow
-      ctx.fillStyle = "rgba(203, 248, 56, 0.25)";
+      ctx.fillStyle = isDarkWorld
+        ? "rgba(255, 255, 255, 0.25)"
+        : "rgba(203, 248, 56, 0.25)";
       ctx.fillRect(cx - 2, cy - 2, w + 4, h + 4);
 
       // Coin body
-      ctx.fillStyle = "#cbf838";
+      ctx.fillStyle = isDarkWorld ? "#ffffff" : "#cbf838";
       ctx.fillRect(cx, cy, w, h);
 
       // Shine center
       if (w >= 6) {
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = isDarkWorld ? "#000000" : "#ffffff";
         ctx.fillRect(Math.round(coin.x - 1), cy + 3, 2, h - 6);
+      }
+    };
+
+    const triggerPlayerHit = (finalScore: number, forcedDurationMs?: number) => {
+      const g = gameRef.current;
+      spawnParticles(
+        PLAYER_X + MASCOT_W / 2,
+        g.playerY + MASCOT_H / 2,
+        "#ff3864",
+        14,
+        40
+      );
+      statusRef.current = "gameover";
+      setStatus("gameover");
+      playTone(220, 0.12, "sawtooth", 0);
+      playTone(150, 0.22, "sawtooth", 0.1);
+
+      g.runDurationMs =
+        forcedDurationMs !== undefined
+          ? Math.max(0, forcedDurationMs)
+          : g.startedAtMs > 0
+            ? Math.max(0, Date.now() - g.startedAtMs)
+            : 0;
+      setFinalRunScore(finalScore);
+
+      if (finalScore > g.hiScore) {
+        g.hiScore = finalScore;
+      }
+
+      try {
+        const prevPersonal = parseInt(
+          localStorage.getItem(PERSONAL_HI_KEY) ?? "0",
+          10
+        );
+        const nextPersonal = Math.max(
+          Number.isNaN(prevPersonal) ? 0 : prevPersonal,
+          finalScore
+        );
+        localStorage.setItem(PERSONAL_HI_KEY, String(nextPersonal));
+        setPersonalHi(nextPersonal);
+      } catch {
+        // ignore storage errors
+      }
+
+      if (finalScore > 0) {
+        if (reservedNameRef.current) {
+          setNeedsNameSave(false);
+          void submitScoreToNeon(reservedNameRef.current, finalScore, false);
+        } else {
+          setNeedsNameSave(true);
+        }
+      } else {
+        setNeedsNameSave(false);
       }
     };
 
@@ -892,204 +1004,176 @@ export function TechnoraRunnerGame() {
         if (pop.life <= 0) g.popups.splice(i, 1);
       }
 
-      if (isPlaying) {
-        const baseDistScore = Math.floor(g.distance / 14);
-        g.speed = Math.min(MAX_SPEED, BASE_SPEED + baseDistScore * 0.45);
-        g.distance += g.speed * dt;
-        g.groundOffset = (g.groundOffset + g.speed * dt) % 32;
-
-        const currentScore = Math.floor(g.distance / 14) + g.bonusScore;
-        setScore(currentScore);
-
-        if (
-          currentScore > 0 &&
-          Math.floor(currentScore / 100) > g.lastMilestone
-        ) {
-          g.lastMilestone = Math.floor(currentScore / 100);
-          playTone(784, 0.07, "square", 0);
-          playTone(1046, 0.12, "square", 0.08);
-        }
-
-        if (!g.isGrounded) {
-          const grav = g.isDucking ? FAST_FALL_GRAVITY : GRAVITY;
-          g.playerVy += grav * dt;
-          g.playerY += g.playerVy * dt;
-          if (g.playerY >= groundY - MASCOT_H) {
-            g.playerY = groundY - MASCOT_H;
-            g.playerVy = 0;
-            g.isGrounded = true;
+      if (isPlaying && !document.hidden) {
+        if (g.rng === null) {
+          // Wait briefly for server session seed before advancing tick 0
+          g.runTimer += dt;
+          if (g.runTimer >= 0.09) {
+            g.runTimer = 0;
+            g.runFrame = g.runFrame === 0 ? 1 : 0;
           }
-        }
-
-        g.runTimer += dt;
-        if (g.runTimer >= 0.09) {
-          g.runTimer = 0;
-          g.runFrame = g.runFrame === 0 ? 1 : 0;
-        }
-
-        for (const s of g.stars) {
-          s.x -= s.speed * dt;
-          if (s.x < -6) {
-            s.x = cw + 6;
-            s.y = 16 + Math.random() * (groundY - 56);
-          }
-        }
-
-        g.spawnTimer -= dt;
-        if (g.spawnTimer <= 0) {
-          spawnObstacleAndCoins();
-          const minGap = Math.max(0.68, 1.35 - (g.speed - BASE_SPEED) / 620);
-          g.spawnTimer = minGap + Math.random() * 0.65;
-        }
-
-        const playerBox = {
-          x: PLAYER_X + 6,
-          y:
-            (g.isDucking && g.isGrounded ? g.playerY + 10 : g.playerY) + 4,
-          w: MASCOT_W - 12,
-          h:
-            (g.isDucking && g.isGrounded ? MASCOT_H - 10 : MASCOT_H) - 8,
-        };
-
-        // Move & collect coins
-        for (let i = g.coins.length - 1; i >= 0; i--) {
-          const coin = g.coins[i];
-          coin.x -= g.speed * dt;
-          coin.phase += dt * 5.5;
-
-          if (coin.x < -20) {
-            g.coins.splice(i, 1);
-            continue;
-          }
-
-          if (!coin.collected) {
-            const pad = coin.radius + 8;
-            const hitCoin =
-              PLAYER_X < coin.x + pad &&
-              PLAYER_X + MASCOT_W > coin.x - pad &&
-              g.playerY < coin.y + pad &&
-              g.playerY + MASCOT_H > coin.y - pad;
-
-            if (hitCoin) {
-              coin.collected = true;
-              g.bonusScore += 25;
-              g.coinsCollected += 1;
-              setScore(Math.floor(g.distance / 14) + g.bonusScore);
-              spawnParticles(coin.x, coin.y, "#cbf838", 8, 25);
-              g.popups.push({
-                x: coin.x,
-                y: coin.y - 8,
-                text: "+25",
-                life: 0.65,
-              });
-              playTone(987, 0.06, "square", 0);
-              playTone(1318, 0.09, "square", 0.05);
-              g.coins.splice(i, 1);
+          for (const s of g.stars) {
+            s.x -= s.speed * dt;
+            if (s.x < -6) {
+              s.x = cw + 6;
+              s.y = 16 + Math.random() * (groundY - 56);
             }
           }
-        }
+        } else {
+          // Cross-check simulated time against wall-clock time to block rAF/performance.now speed hacks
+          const wallElapsedMs = Math.max(0, Date.now() - g.startedAtMs);
+          if (g.simulatedTimeMs <= wallElapsedMs + 1500) {
+            g.accumulator = Math.min(g.accumulator + dt, FIXED_DT * 4);
+            let didHit = false;
 
-        // Move obstacles & check collisions
-        for (let i = g.obstacles.length - 1; i >= 0; i--) {
-          const obs = g.obstacles[i];
-          obs.x -= g.speed * dt;
-          if (obs.kind === "drone" || obs.kind === "ufo") {
-            obs.animPhase = (obs.animPhase ?? 0) + dt * 6;
-          }
+            while (g.accumulator >= FIXED_DT && !g.sim.gameOver) {
+              g.accumulator -= FIXED_DT;
+              g.simulatedTimeMs += FIXED_DT * 1000;
+              g.activeElapsedMs += FIXED_DT * 1000;
 
-          if (obs.x + obs.width < -24) {
-            g.obstacles.splice(i, 1);
-            continue;
-          }
-
-          let hit = false;
-          if (obs.kind === "pothole") {
-            const centerX = PLAYER_X + MASCOT_W * 0.5;
-            const onGround = g.playerY + MASCOT_H >= groundY - 3;
-            if (
-              onGround &&
-              centerX > obs.x + 8 &&
-              centerX < obs.x + obs.width - 8
-            ) {
-              hit = true;
-              g.playerY += 10;
-            }
-          } else {
-            const obsBox = {
-              x: obs.x + 4,
-              y: obs.y + 3,
-              w: obs.width - 8,
-              h: obs.height - 6,
-            };
-
-            hit =
-              playerBox.x < obsBox.x + obsBox.w &&
-              playerBox.x + playerBox.w > obsBox.x &&
-              playerBox.y < obsBox.y + obsBox.h &&
-              playerBox.y + playerBox.h > obsBox.y;
-          }
-
-          if (hit) {
-            spawnParticles(
-              PLAYER_X + MASCOT_W / 2,
-              g.playerY + MASCOT_H / 2,
-              "#ff3864",
-              14,
-              40
-            );
-            statusRef.current = "gameover";
-            setStatus("gameover");
-            playTone(220, 0.12, "sawtooth", 0);
-            playTone(150, 0.22, "sawtooth", 0.1);
-
-            const finalScore = Math.floor(g.distance / 14) + g.bonusScore;
-            g.runDurationMs = Math.max(0, Date.now() - g.startedAtMs);
-            setFinalRunScore(finalScore);
-
-            if (finalScore > g.hiScore) {
-              g.hiScore = finalScore;
-              setHiScore(finalScore);
-            }
-
-            try {
-              const prevPersonal = parseInt(
-                localStorage.getItem(PERSONAL_HI_KEY) ?? "0",
-                10
-              );
-              const nextPersonal = Math.max(
-                Number.isNaN(prevPersonal) ? 0 : prevPersonal,
-                finalScore
-              );
-              localStorage.setItem(PERSONAL_HI_KEY, String(nextPersonal));
-              setPersonalHi(nextPersonal);
-            } catch {
-              // ignore storage errors
-            }
-
-            if (finalScore > 0) {
-              if (reservedNameRef.current) {
-                setNeedsNameSave(false);
-                void submitScoreToNeon(
-                  reservedNameRef.current,
-                  finalScore,
-                  false
-                );
-              } else {
-                setNeedsNameSave(true);
+              const tickInputs: SimInputCode[] = [];
+              if (g.pendingJump) {
+                g.pendingJump = false;
+                if (g.sim.isGrounded && g.inputLog.length < MAX_INPUT_EVENTS) {
+                  tickInputs.push(1);
+                  g.inputLog.push([g.sim.tickIdx, 1]);
+                }
               }
-            } else {
-              setNeedsNameSave(false);
+              if (g.desiredDuck !== g.appliedDuck && g.inputLog.length < MAX_INPUT_EVENTS) {
+                const code: SimInputCode = g.desiredDuck ? 2 : 3;
+                tickInputs.push(code);
+                g.inputLog.push([g.sim.tickIdx, code]);
+                g.appliedDuck = g.desiredDuck;
+              }
+
+              const stepRes = stepSimTick(g.sim, g.rng, tickInputs);
+              if (stepRes.jumped) {
+                g.appliedDuck = g.sim.isDucking;
+                spawnParticles(
+                  PLAYER_X + MASCOT_W * 0.4,
+                  groundY - 2,
+                  "#5c388f",
+                  5,
+                  35
+                );
+                playTone(580, 0.08, "square");
+              }
+              if (stepRes.milestone) {
+                playTone(784, 0.07, "square", 0);
+                playTone(1046, 0.12, "square", 0.08);
+              }
+              if (stepRes.worldChanged !== null) {
+                spawnParticles(
+                  cw * 0.5,
+                  groundY * 0.45,
+                  stepRes.worldChanged === 1 ? "#ffffff" : "#cbf838",
+                  18,
+                  20
+                );
+                playTone(523, 0.07, "square", 0);
+                playTone(659, 0.07, "square", 0.07);
+                playTone(1046, 0.14, "square", 0.14);
+              }
+              for (const c of stepRes.collectedCoins) {
+                spawnParticles(c.x, c.y, "#cbf838", 8, 25);
+                g.popups.push({
+                  x: c.x,
+                  y: c.y - 8,
+                  text: "+25",
+                  life: 0.65,
+                });
+                playTone(987, 0.06, "square", 0);
+                playTone(1318, 0.09, "square", 0.05);
+              }
+              for (const so of stepRes.shiftedObstacles) {
+                spawnParticles(
+                  so.x,
+                  so.y,
+                  so.isDarkWorld ? "#ffffff" : "#cbf838",
+                  5,
+                  25
+                );
+              }
+              if (stepRes.hit) {
+                didHit = true;
+                break;
+              }
             }
-            break;
+
+            // Mirror authoritative sim state onto render ref
+            g.playerY = g.sim.playerY;
+            g.playerVy = g.sim.playerVy;
+            g.isGrounded = g.sim.isGrounded;
+            g.isDucking = g.sim.isDucking;
+            g.speed = g.sim.speed;
+            g.distance = g.sim.distance;
+            g.bonusScore = g.sim.bonusScore;
+            g.coinsCollected = g.sim.coinsCollected;
+            g.jumps = g.sim.jumps;
+            g.obstaclesPassed = g.sim.obstaclesPassed;
+            g.worldPhase = g.sim.worldPhase;
+            g.worldBannerTimer = g.sim.worldBannerTimer;
+            g.runFrame = g.sim.runFrame;
+            g.groundOffset = g.sim.groundOffset;
+            g.obstacles = g.sim.obstacles;
+            g.coins = g.sim.coins;
+
+            const currentScore = Math.floor(g.sim.distance / 14) + g.sim.bonusScore;
+            if (currentScore !== g.lastDisplayedScore) {
+              g.lastDisplayedScore = currentScore;
+              setScore(currentScore);
+            }
+
+            const starMult = g.sim.worldPhase === 1 ? 2.4 : 1;
+            for (const s of g.stars) {
+              s.x -= s.speed * starMult * dt;
+              if (s.x < -6) {
+                s.x = cw + 6;
+                s.y = 16 + Math.random() * (groundY - 56);
+              }
+            }
+
+            // Periodic in-run checkpoint heartbeat every 8 seconds of simulated time
+            const simElapsedMs = g.sim.tickIdx * FIXED_DT * 1000;
+            if (
+              !didHit &&
+              sessionRef.current?.token &&
+              simElapsedMs - g.lastCheckpointMs >= 8000
+            ) {
+              g.lastCheckpointMs = simElapsedMs;
+              const ckptToken = sessionRef.current.token;
+              const ckptDist = Math.floor(g.sim.distance / 14);
+              const ckptCoins = g.sim.coinsCollected;
+              const ckptJumps = g.sim.jumps;
+              void fetch("/api/game/checkpoint", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  token: ckptToken,
+                  distanceScore: ckptDist,
+                  coinsCollected: ckptCoins,
+                  jumps: ckptJumps,
+                }),
+              }).catch(() => {
+                // Best-effort heartbeat; retries on next 8s window if transient
+              });
+            }
+
+            if (didHit) {
+              triggerPlayerHit(currentScore);
+            }
           }
         }
       }
 
       // --- RENDER ---
-      ctx.fillStyle = "#17003a";
+      const isDarkWorld = g.worldPhase === 1;
+      ctx.fillStyle = isDarkWorld ? "#000000" : "#17003a";
       ctx.fillRect(0, 0, cw, ch);
 
-      ctx.strokeStyle = "rgba(92, 56, 143, 0.24)";
+      ctx.strokeStyle = isDarkWorld
+        ? "rgba(255, 255, 255, 0.1)"
+        : "rgba(92, 56, 143, 0.24)";
       ctx.lineWidth = 1;
       for (let gx = 0; gx < cw; gx += 32) {
         ctx.beginPath();
@@ -1105,28 +1189,44 @@ export function TechnoraRunnerGame() {
       }
 
       for (const s of g.stars) {
-        ctx.fillStyle = s.color;
+        ctx.fillStyle = isDarkWorld ? "rgba(255, 255, 255, 0.7)" : s.color;
         ctx.fillRect(Math.floor(s.x), Math.floor(s.y), s.size, s.size);
       }
 
       // Ground line (broken cleanly across potholes)
-      ctx.fillStyle = "#cbf838";
+      ctx.fillStyle = isDarkWorld ? "#ffffff" : "#cbf838";
       ctx.fillRect(0, groundY, cw, 2);
 
       // Ground pebbles
-      ctx.fillStyle = "#5c388f";
+      ctx.fillStyle = isDarkWorld ? "rgba(255, 255, 255, 0.55)" : "#5c388f";
       for (let dx = -Math.floor(g.groundOffset); dx < cw; dx += 32) {
         ctx.fillRect(dx, groundY + 8, 10, 2);
         ctx.fillRect(dx + 18, groundY + 14, 6, 2);
       }
 
+      if (g.worldBannerTimer > 0) {
+        const worldNum =
+          Math.floor((Math.floor(g.distance / 14) + g.bonusScore) / 10000) + 1;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, g.worldBannerTimer);
+        ctx.font = "bold 12px monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = isDarkWorld ? "#ffffff" : "#cbf838";
+        ctx.fillText(
+          `WORLD ${String(worldNum).padStart(2, "0")} // ${isDarkWorld ? "DARK MODE" : "NEON MODE"}`,
+          Math.round(cw / 2),
+          26
+        );
+        ctx.restore();
+      }
+
       // Draw potholes over the ground line, then other obstacles
       for (const obs of g.obstacles) {
-        drawObstacle(ctx, obs);
+        drawObstacle(ctx, obs, isDarkWorld);
       }
 
       for (const coin of g.coins) {
-        drawCoin(ctx, coin);
+        drawCoin(ctx, coin, isDarkWorld);
       }
 
       drawMascot(
@@ -1159,13 +1259,60 @@ export function TechnoraRunnerGame() {
       animId = requestAnimationFrame(tick);
     };
 
+    const onVisibilityOrBlur = () => {
+      const g = gameRef.current;
+      if (statusRef.current !== "playing") return;
+      if (document.hidden) {
+        g.hiddenAtMs = Date.now();
+        g.desiredDuck = false;
+      } else {
+        lastTime = performance.now();
+        if (g.hiddenAtMs > 0 && Date.now() - g.hiddenAtMs > 2000) {
+          triggerPlayerHit(
+            Math.floor(g.sim.distance / 14) + g.sim.bonusScore,
+            Math.round(g.sim.tickIdx * FIXED_DT * 1000)
+          );
+        }
+        g.hiddenAtMs = 0;
+      }
+    };
+
+    const onWindowBlur = () => {
+      const g = gameRef.current;
+      if (statusRef.current === "playing" && g.hiddenAtMs === 0) {
+        g.hiddenAtMs = Date.now();
+        g.desiredDuck = false;
+      }
+    };
+
+    const onWindowFocus = () => {
+      const g = gameRef.current;
+      if (statusRef.current !== "playing") return;
+      lastTime = performance.now();
+      if (g.hiddenAtMs > 0 && Date.now() - g.hiddenAtMs > 2000) {
+        triggerPlayerHit(
+          Math.floor(g.sim.distance / 14) + g.sim.bonusScore,
+          Math.round(g.sim.tickIdx * FIXED_DT * 1000)
+        );
+      }
+      g.hiddenAtMs = 0;
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityOrBlur);
+    window.addEventListener("blur", onWindowBlur);
+    window.addEventListener("focus", onWindowFocus);
+
     animId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(animId);
+    return () => {
+      cancelAnimationFrame(animId);
+      document.removeEventListener("visibilitychange", onVisibilityOrBlur);
+      window.removeEventListener("blur", onWindowBlur);
+      window.removeEventListener("focus", onWindowFocus);
+    };
   }, [playTone, submitScoreToNeon]);
 
   const paddedScore = String(score).padStart(5, "0");
   const paddedPersonalHi = String(personalHi).padStart(5, "0");
-  const paddedGlobalHi = String(hiScore).padStart(5, "0");
 
   return (
     <div className="w-full max-w-4xl mx-auto">
@@ -1230,7 +1377,7 @@ export function TechnoraRunnerGame() {
         <div
           className="relative w-full overflow-hidden border border-[#5c388f]/50 bg-[#17003a] select-none touch-manipulation cursor-pointer"
           onPointerDown={(e) => {
-            if (statusRef.current === "playing") return;
+            if (statusRef.current !== "idle") return;
             if (showBoard) return;
             if ((e.target as HTMLElement).closest("button, input, form")) return;
             triggerJump();
@@ -1350,76 +1497,139 @@ export function TechnoraRunnerGame() {
             </div>
           )}
 
-          {/* Game Over Overlay */}
+          {/* Game Over Overlay: Two-Table Layout (Left: Game Over & Score, Right: Global Scoreboard) */}
           {status === "gameover" && !showBoard && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#17003a]/85 px-3 text-center">
-              <p
-                className="text-[#ffffff] text-sm sm:text-xl tracking-widest uppercase mb-0.5"
-                style={{ fontFamily: "var(--font-pixel)" }}
-              >
-                GAME OVER
-              </p>
-              <p className="text-[10px] sm:text-xs text-[#cbf838] mb-2 font-mono">
-                SCORE {String(finalRunScore).padStart(5, "0")} &nbsp;•&nbsp; YOU{" "}
-                {String(Math.max(personalHi, finalRunScore)).padStart(5, "0")}{" "}
-                &nbsp;•&nbsp; GLOBAL {paddedGlobalHi}
-              </p>
-
-              {needsNameSave ? (
-                <form
-                  onSubmit={saveScoreToBoard}
-                  className="flex flex-wrap items-center justify-center gap-1.5 mb-1.5"
+            <div className="absolute inset-0 bg-[#17003a]/90 p-1.5 sm:p-2.5 grid grid-cols-2 gap-1.5 sm:gap-2.5">
+              {/* Left Table: Game Over & Score */}
+              <div className="flex flex-col items-center justify-center border border-[#5c388f] bg-[#17003a]/80 px-1.5 py-1.5 sm:px-3 sm:py-2 text-center min-h-0">
+                <p
+                  className="text-[#ffffff] text-[11px] sm:text-base tracking-widest uppercase mb-0.5 sm:mb-1"
+                  style={{ fontFamily: "var(--font-pixel)" }}
                 >
-                  <input
-                    type="text"
-                    value={playerName}
-                    onChange={(e) => setPlayerName(e.target.value.toUpperCase())}
-                    maxLength={12}
-                    placeholder="ENTER YOUR NAME"
-                    aria-label="Enter your name for the high score board"
-                    className="w-32 sm:w-36 px-2 py-1 bg-[#3c206a] border border-[#cbf838] text-[#ffffff] text-[10px] sm:text-xs font-mono uppercase tracking-wider focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    disabled={savingScore}
-                    className="px-2.5 py-1 bg-[#cbf838] text-[#17003a] text-[10px] sm:text-xs font-bold uppercase tracking-wider hover:bg-[#ffffff] transition-colors cursor-pointer disabled:opacity-60"
-                    style={{ fontFamily: "var(--font-pixel)" }}
-                  >
-                    {savingScore ? "SAVING..." : "SAVE"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={resetAndStart}
-                    className="px-2.5 py-1 border border-[#5c388f] text-[#ffffff]/85 text-[10px] sm:text-xs uppercase hover:border-[#cbf838] hover:text-[#cbf838] transition-colors cursor-pointer"
-                    style={{ fontFamily: "var(--font-pixel)" }}
-                  >
-                    ↻ RETRY
-                  </button>
-                </form>
-              ) : (
-                <div className="flex flex-col items-center gap-1.5">
-                  {hasSavedName && (
-                    <p className="text-[9px] sm:text-[10px] text-[#ffffff]/80 font-mono">
-                      {savingScore
-                        ? `SAVING AS ${playerName}...`
-                        : `SAVED AS ${playerName}${playerRank ? ` • RANK #${playerRank}` : ""}`}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    onClick={resetAndStart}
-                    className="px-3.5 py-1.5 sm:px-5 sm:py-2 bg-[#cbf838] text-[#17003a] text-[11px] sm:text-sm font-bold uppercase tracking-wider hover:bg-[#ffffff] transition-colors cursor-pointer"
-                    style={{ fontFamily: "var(--font-pixel)" }}
-                  >
-                    ↻ PLAY AGAIN
-                  </button>
-                </div>
-              )}
-              {saveError && (
-                <p className="text-[9px] sm:text-[10px] text-[#ff3864] font-mono mt-1">
-                  {saveError}
+                  GAME OVER
                 </p>
-              )}
+                <div className="w-full max-w-[230px] border border-[#5c388f]/80 bg-[#3c206a]/40 px-1.5 py-1 mb-1.5 text-[8px] sm:text-[11px] font-mono space-y-0.5">
+                  <div className="flex items-center justify-between text-[#cbf838]">
+                    <span>SCORE</span>
+                    <span className="font-bold">
+                      {String(finalRunScore).padStart(5, "0")}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[#ffffff]/90">
+                    <span>YOU</span>
+                    <span>
+                      {String(Math.max(personalHi, finalRunScore)).padStart(
+                        5,
+                        "0"
+                      )}
+                    </span>
+                  </div>
+                </div>
+
+                {needsNameSave ? (
+                  <form
+                    onSubmit={saveScoreToBoard}
+                    className="flex flex-wrap items-center justify-center gap-1 w-full"
+                  >
+                    <input
+                      type="text"
+                      value={playerName}
+                      onChange={(e) =>
+                        setPlayerName(e.target.value.toUpperCase())
+                      }
+                      maxLength={12}
+                      placeholder="YOUR NAME"
+                      aria-label="Enter your name for the high score board"
+                      className="w-20 sm:w-28 px-1.5 py-0.5 sm:px-2 sm:py-1 bg-[#3c206a] border border-[#cbf838] text-[#ffffff] text-[8px] sm:text-[11px] font-mono uppercase tracking-wider focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingScore}
+                      className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-[#cbf838] text-[#17003a] text-[8px] sm:text-[11px] font-bold uppercase tracking-wider hover:bg-[#ffffff] transition-colors cursor-pointer disabled:opacity-60"
+                      style={{ fontFamily: "var(--font-pixel)" }}
+                    >
+                      {savingScore ? "SAVING..." : "SAVE"}
+                    </button>
+                  </form>
+                ) : (
+                  <div className="flex flex-col items-center gap-1">
+                    {hasSavedName && (
+                      <p className="text-[8px] sm:text-[10px] text-[#ffffff]/80 font-mono truncate max-w-full">
+                        {savingScore
+                          ? `SAVING ${playerName}...`
+                          : `${playerName}${playerRank ? ` • #${playerRank}` : ""}`}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={resetAndStart}
+                      className="px-2.5 py-1 sm:px-4 sm:py-1.5 bg-[#cbf838] text-[#17003a] text-[9px] sm:text-xs font-bold uppercase tracking-wider hover:bg-[#ffffff] transition-colors cursor-pointer"
+                      style={{ fontFamily: "var(--font-pixel)" }}
+                    >
+                      ↻ PLAY AGAIN
+                    </button>
+                  </div>
+                )}
+                {saveError && (
+                  <p className="text-[8px] sm:text-[9px] text-[#ff3864] font-mono mt-1 leading-tight">
+                    {saveError}
+                  </p>
+                )}
+              </div>
+
+              {/* Right Table: Global Scoreboard */}
+              <div className="flex flex-col border border-[#5c388f] bg-[#17003a]/80 px-1.5 py-1 sm:px-2.5 sm:py-1.5 min-h-0">
+                <div className="shrink-0 flex items-center justify-between border-b border-[#5c388f] pb-0.5 mb-1">
+                  <span
+                    className="text-[#cbf838] text-[8px] sm:text-[11px] tracking-wider uppercase truncate"
+                    style={{ fontFamily: "var(--font-pixel)" }}
+                  >
+                    GLOBAL SCOREBOARD
+                  </span>
+                </div>
+
+                {leaderboard.length === 0 ? (
+                  <p className="flex-1 flex items-center justify-center text-[8px] sm:text-[10px] text-[#ffffff]/70 font-mono text-center">
+                    NO SCORES YET
+                  </p>
+                ) : (
+                  <div className="technora-scrollbar flex-1 min-h-0 overflow-y-auto space-y-0.5 text-[8px] sm:text-[10px] font-mono pr-1">
+                    {leaderboard.slice(0, 15).map((entry, idx) => {
+                      const isSelf = entry.name === playerName;
+                      return (
+                        <div
+                          key={`${entry.name}-${idx}`}
+                          className={`flex items-center justify-between px-1.5 py-0.5 ${
+                            idx === 0
+                              ? "bg-[#cbf838]/20 text-[#cbf838] font-bold"
+                              : isSelf
+                                ? "bg-[#5c388f]/50 text-[#ffffff] font-bold border border-[#cbf838]/50"
+                                : "text-[#ffffff]/85"
+                          }`}
+                        >
+                          <span className="truncate">
+                            #{idx + 1} {entry.name}
+                          </span>
+                          <span className="ml-1 shrink-0">
+                            {String(entry.score).padStart(5, "0")}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {myBoardEntry && (
+                  <div className="shrink-0 mt-1 flex items-center justify-between px-1.5 py-0.5 bg-[#3c206a] border border-[#cbf838] text-[#cbf838] text-[8px] sm:text-[10px] font-mono font-bold">
+                    <span className="truncate">
+                      YOU #{myBoardEntry.rank} {myBoardEntry.name}
+                    </span>
+                    <span className="ml-1 shrink-0">
+                      {String(myBoardEntry.score).padStart(5, "0")}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

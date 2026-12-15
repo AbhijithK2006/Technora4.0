@@ -1,9 +1,15 @@
 import crypto from "crypto";
+import type { NextResponse } from "next/server";
 import type { NeonQueryFunction } from "@neondatabase/serverless";
+import { FIXED_DT, type SimInputEvent, type ViewportMode } from "./gameSimulation";
+
+export const DEVICE_COOKIE_NAME = "technora_device_id";
 
 export interface GameSessionPayload {
   sessionId: string;
   nonce: string;
+  seed: number;
+  viewportMode: ViewportMode;
   startedAt: number;
 }
 
@@ -15,11 +21,67 @@ function getSigningSecret(): string {
   return crypto.createHash("sha256").update(`technora:${dbUrl}`).digest("hex");
 }
 
+/**
+ * Extracts client IP preferring trusted proxy headers over spoofable
+ * leftmost entries in X-Forwarded-For.
+ */
 export function getClientIpHash(request: Request): string {
+  const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  const realIp = request.headers.get("x-real-ip")?.trim();
   const forwarded = request.headers.get("x-forwarded-for");
-  const realIp = request.headers.get("x-real-ip");
-  const rawIp = forwarded?.split(",")[0]?.trim() || realIp?.trim() || "unknown";
+  const forwardedParts = forwarded
+    ? forwarded
+        .split(",")
+        .map((p) => p.trim())
+        .filter(Boolean)
+    : [];
+  const lastForwardedIp =
+    forwardedParts.length > 0 ? forwardedParts[forwardedParts.length - 1] : undefined;
+
+  const rawIp = vercelIp || cfIp || realIp || lastForwardedIp || "unknown";
   return crypto.createHash("sha256").update(rawIp).digest("hex").slice(0, 32);
+}
+
+export function getOrCreateDeviceContext(request: Request): {
+  deviceId: string;
+  deviceHash: string;
+  isNew: boolean;
+} {
+  const cookieHeader = request.headers.get("cookie") ?? "";
+  const match = cookieHeader.match(
+    new RegExp(`(?:^|;\\s*)${DEVICE_COOKIE_NAME}=([a-f0-9]{32})(?:;|$)`)
+  );
+  if (match?.[1]) {
+    const deviceId = match[1];
+    const deviceHash = crypto
+      .createHash("sha256")
+      .update(`device:${deviceId}`)
+      .digest("hex")
+      .slice(0, 32);
+    return { deviceId, deviceHash, isNew: false };
+  }
+  const deviceId = crypto.randomBytes(16).toString("hex");
+  const deviceHash = crypto
+    .createHash("sha256")
+    .update(`device:${deviceId}`)
+    .digest("hex")
+    .slice(0, 32);
+  return { deviceId, deviceHash, isNew: true };
+}
+
+export function attachDeviceCookie(
+  response: NextResponse,
+  deviceId: string
+): NextResponse {
+  response.cookies.set(DEVICE_COOKIE_NAME, deviceId, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+    secure: process.env.NODE_ENV === "production",
+  });
+  return response;
 }
 
 export function createSessionToken(payload: GameSessionPayload): string {
@@ -59,6 +121,9 @@ export function verifySessionToken(token: string): GameSessionPayload | null {
     if (
       typeof parsed.sessionId !== "string" ||
       typeof parsed.nonce !== "string" ||
+      typeof parsed.seed !== "number" ||
+      !Number.isInteger(parsed.seed) ||
+      (parsed.viewportMode !== "desktop" && parsed.viewportMode !== "mobile") ||
       typeof parsed.startedAt !== "number" ||
       !Number.isFinite(parsed.startedAt)
     ) {
@@ -67,6 +132,8 @@ export function verifySessionToken(token: string): GameSessionPayload | null {
     return {
       sessionId: parsed.sessionId,
       nonce: parsed.nonce,
+      seed: parsed.seed,
+      viewportMode: parsed.viewportMode,
       startedAt: parsed.startedAt,
     };
   } catch {
@@ -74,18 +141,42 @@ export function verifySessionToken(token: string): GameSessionPayload | null {
   }
 }
 
+export function computeInputDigest(inputLog: SimInputEvent[]): string {
+  return crypto
+    .createHash("sha256")
+    .update(JSON.stringify(inputLog))
+    .digest("hex");
+}
+
 export function computeRunProof(params: {
   sessionId: string;
   nonce: string;
+  seed: number;
+  viewportMode: ViewportMode;
+  totalTicks: number;
+  inputDigest: string;
   score: number;
-  coinsCollected: number;
-  jumps: number;
   durationMs: number;
 }): string {
-  const raw = `${params.sessionId}:${params.nonce}:${params.score}:${params.coinsCollected}:${params.jumps}:${params.durationMs}`;
+  const raw = `${params.sessionId}:${params.nonce}:${params.seed}:${params.viewportMode}:${params.totalTicks}:${params.inputDigest}:${params.score}:${params.durationMs}`;
   return crypto.createHash("sha256").update(raw).digest("hex");
 }
 
+export function hashOwnerKey(key: string): string {
+  return crypto
+    .createHash("sha256")
+    .update(`technora-owner:${key}`)
+    .digest("hex");
+}
+
+export function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
+/**
+ * Atomic single-statement fixed-window rate limiter using PostgreSQL upsert.
+ * Eliminates TOCTOU race conditions under concurrent burst requests.
+ */
 export async function checkRateLimit(
   sql: NeonQueryFunction<false, false>,
   rateKey: string,
@@ -94,85 +185,136 @@ export async function checkRateLimit(
 ): Promise<boolean> {
   const now = Date.now();
   const rows = await sql`
-    SELECT window_start, count
-    FROM technora_rate_limits
-    WHERE rate_key = ${rateKey}
-    LIMIT 1;
+    INSERT INTO technora_rate_limits (rate_key, window_start, count)
+    VALUES (${rateKey}, ${now}, 1)
+    ON CONFLICT (rate_key) DO UPDATE
+    SET
+      count = CASE
+        WHEN (${now} - technora_rate_limits.window_start) >= ${windowMs} THEN 1
+        ELSE technora_rate_limits.count + 1
+      END,
+      window_start = CASE
+        WHEN (${now} - technora_rate_limits.window_start) >= ${windowMs} THEN ${now}
+        ELSE technora_rate_limits.window_start
+      END
+    RETURNING count;
   `;
-
-  if (rows.length === 0) {
-    await sql`
-      INSERT INTO technora_rate_limits (rate_key, window_start, count)
-      VALUES (${rateKey}, ${now}, 1)
-      ON CONFLICT (rate_key) DO UPDATE
-      SET window_start = ${now}, count = 1;
-    `;
-    return true;
-  }
-
-  const windowStart = Number(rows[0].window_start);
-  const count = Number(rows[0].count);
-
-  if (now - windowStart >= windowMs) {
-    await sql`
-      UPDATE technora_rate_limits
-      SET window_start = ${now}, count = 1
-      WHERE rate_key = ${rateKey};
-    `;
-    return true;
-  }
-
-  if (count >= maxRequests) {
-    return false;
-  }
-
-  await sql`
-    UPDATE technora_rate_limits
-    SET count = count + 1
-    WHERE rate_key = ${rateKey};
-  `;
-  return true;
+  const count = Number(rows[0]?.count ?? maxRequests + 1);
+  return count <= maxRequests;
 }
 
 /**
- * Validates submitted score against the game's physical scoring rate:
- * - MAX_SPEED = 780 px/s, distance score = floor(distance / 14) => max ~55.7 pts/s
- * - Coin bonus = 25 pts/coin, max realistic coin collection rate ~2.5 coins/s
+ * Composite rate limiter that isolates individual devices behind shared
+ * campus Wi-Fi NATs while still protecting against distributed IP floods.
  */
-export function validateScorePhysics(params: {
-  score: number;
-  coinsCollected: number;
-  jumps: number;
+export async function checkCompositeRateLimit(
+  sql: NeonQueryFunction<false, false>,
+  params: {
+    action: string;
+    ipHash: string;
+    deviceHash: string;
+    perDeviceMax: number;
+    perIpMax: number;
+    windowMs: number;
+  }
+): Promise<boolean> {
+  const { action, ipHash, deviceHash, perDeviceMax, perIpMax, windowMs } =
+    params;
+  const deviceOk = await checkRateLimit(
+    sql,
+    `${action}:dev:${ipHash}:${deviceHash}`,
+    perDeviceMax,
+    windowMs
+  );
+  if (!deviceOk) return false;
+
+  const ipOk = await checkRateLimit(
+    sql,
+    `${action}:ip:${ipHash}`,
+    perIpMax,
+    windowMs
+  );
+  return ipOk;
+}
+
+/**
+ * Exact upper bound on distance score at elapsedSec:
+ * speed(s) = min(780, 350 + 0.45 * s) px/s, ds/dt = speed(s) / 14
+ */
+export function maxDistanceScoreAtElapsed(elapsedSec: number): number {
+  if (elapsedSec <= 0) return 0;
+  const b = 0.45 / 14;
+  const sCap = (780 - 350) / 0.45;
+  const tCap = Math.log(780 / 350) / b;
+
+  // Allow 1.5s network/frame-jitter tolerance
+  const t = elapsedSec + 1.5;
+  if (t <= tCap) {
+    return Math.ceil((350 / 0.45) * (Math.exp(b * t) - 1)) + 4;
+  }
+  return Math.ceil(sCap + (780 / 14) * (t - tCap)) + 6;
+}
+
+/**
+ * Validates timing & checkpoint integrity against the server-replayed run.
+ */
+export function validateReplayTiming(params: {
+  replayedScore: number;
+  totalTicks: number;
   elapsedMs: number;
   clientDurationMs: number;
+  checkpoints: number;
+  lastCheckpointScore: number;
+  isNewReservation: boolean;
 }): { valid: boolean; reason?: string } {
-  const { score, coinsCollected, jumps, elapsedMs, clientDurationMs } = params;
+  const {
+    replayedScore,
+    totalTicks,
+    elapsedMs,
+    clientDurationMs,
+    checkpoints,
+    lastCheckpointScore,
+    isNewReservation,
+  } = params;
 
-  if (elapsedMs < 800 && score > 0) {
+  const simElapsedMs = totalTicks * FIXED_DT * 1000;
+
+  if (elapsedMs < 500 && replayedScore > 0) {
     return { valid: false, reason: "Round duration too short" };
   }
   if (elapsedMs > 3_600_000) {
     return { valid: false, reason: "Game session expired" };
   }
-  if (clientDurationMs > elapsedMs + 5000 || clientDurationMs < 0) {
+  if (clientDurationMs < 0 || clientDurationMs > elapsedMs + 5000) {
     return { valid: false, reason: "Invalid round duration" };
   }
-
-  const elapsedSec = elapsedMs / 1000;
-  const maxDistanceScore = Math.ceil(elapsedSec * 58) + 5;
-  const maxCoins = Math.ceil(elapsedSec * 2.5) + 3;
-  const maxJumps = Math.ceil(elapsedSec * 4.5) + 3;
-
-  if (coinsCollected > maxCoins) {
-    return { valid: false, reason: "Impossible coin count for elapsed time" };
+  // Cannot simulate faster than server wall-clock time (blocks speed hacks)
+  if (simElapsedMs > elapsedMs + 1500) {
+    return { valid: false, reason: "Simulation ran faster than real time" };
   }
-  if (jumps > maxJumps) {
-    return { valid: false, reason: "Impossible jump count for elapsed time" };
+  // Simulated active time must match the run's own wall-clock duration
+  if (Math.abs(clientDurationMs - simElapsedMs) > 3000) {
+    return {
+      valid: false,
+      reason: "Gameplay paused or backgrounded too long",
+    };
+  }
+  // Allow extra time after Game Over when typing a new player name
+  const maxPostGameGapMs = isNewReservation ? 120_000 : 12_000;
+  if (elapsedMs - simElapsedMs > maxPostGameGapMs) {
+    return {
+      valid: false,
+      reason: "Session submission window expired",
+    };
   }
 
-  const maxTotalScore = maxDistanceScore + coinsCollected * 25;
-  if (score > maxTotalScore) {
-    return { valid: false, reason: "Score exceeds physical maximum" };
+  // Runs over 1500 pts (~28s+) must have at least 1 valid in-run server checkpoint
+  if (replayedScore > 1500 && checkpoints < 1) {
+    return { valid: false, reason: "Missing in-run verification checkpoint" };
+  }
+
+  if (replayedScore < lastCheckpointScore) {
+    return { valid: false, reason: "Score regressed below checkpoint" };
   }
 
   return { valid: true };
