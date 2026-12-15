@@ -52,13 +52,15 @@ export async function POST(request: Request) {
     const seed = crypto.randomInt(1, 0x7fffffff);
     const startedAt = Date.now();
 
-    // Opportunistically prune expired sessions older than 2 hours
-    await sql`
-      DELETE FROM technora_game_sessions
-      WHERE created_at < NOW() - INTERVAL '2 hours';
-    `;
+    // Probabilistically prune expired sessions (1 in 20 starts) to keep /start fast
+    if (crypto.randomInt(0, 20) === 0) {
+      await sql`
+        DELETE FROM technora_game_sessions
+        WHERE created_at < NOW() - INTERVAL '2 hours';
+      `;
+    }
 
-    await sql`
+    const insertPromise = sql`
       INSERT INTO technora_game_sessions (
         session_id, nonce, seed, viewport_mode, started_at, ip_hash, device_hash, used
       )
@@ -67,21 +69,27 @@ export async function POST(request: Request) {
       );
     `;
 
-    // Sync personalHi & reservedName from Neon for this device (survives localStorage clear)
+    // Sync personalHi & reservedName from Neon in parallel with session insert
+    const deviceLookupPromise = !device.isNew
+      ? sql`
+          SELECT player_name AS name, high_score AS score
+          FROM technora_scores
+          WHERE device_hash = ${device.deviceHash}
+          ORDER BY high_score DESC
+          LIMIT 1;
+        `
+      : Promise.resolve([]);
+
+    const [, deviceRows] = await Promise.all([
+      insertPromise,
+      deviceLookupPromise,
+    ]);
+
     let personalHi = 0;
     let reservedName: string | null = null;
-    if (!device.isNew) {
-      const deviceRows = await sql`
-        SELECT player_name AS name, high_score AS score
-        FROM technora_scores
-        WHERE device_hash = ${device.deviceHash}
-        ORDER BY high_score DESC
-        LIMIT 1;
-      `;
-      if (deviceRows.length > 0) {
-        reservedName = String(deviceRows[0].name);
-        personalHi = Number(deviceRows[0].score ?? 0);
-      }
+    if (deviceRows.length > 0) {
+      reservedName = String(deviceRows[0].name);
+      personalHi = Number(deviceRows[0].score ?? 0);
     }
 
     const token = createSessionToken({

@@ -220,21 +220,16 @@ export async function checkCompositeRateLimit(
 ): Promise<boolean> {
   const { action, ipHash, deviceHash, perDeviceMax, perIpMax, windowMs } =
     params;
-  const deviceOk = await checkRateLimit(
-    sql,
-    `${action}:dev:${ipHash}:${deviceHash}`,
-    perDeviceMax,
-    windowMs
-  );
-  if (!deviceOk) return false;
-
-  const ipOk = await checkRateLimit(
-    sql,
-    `${action}:ip:${ipHash}`,
-    perIpMax,
-    windowMs
-  );
-  return ipOk;
+  const [deviceOk, ipOk] = await Promise.all([
+    checkRateLimit(
+      sql,
+      `${action}:dev:${ipHash}:${deviceHash}`,
+      perDeviceMax,
+      windowMs
+    ),
+    checkRateLimit(sql, `${action}:ip:${ipHash}`, perIpMax, windowMs),
+  ]);
+  return deviceOk && ipOk;
 }
 
 /**

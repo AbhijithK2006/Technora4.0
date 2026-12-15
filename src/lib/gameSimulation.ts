@@ -126,7 +126,7 @@ export function createInitialSimState(mode: ViewportMode): SimState {
     coinsCollected: 0,
     jumps: 0,
     obstaclesPassed: 0,
-    spawnTimer: 0.75,
+    spawnTimer: 0.15,
     minDistBeforeNextSpawn: 0,
     distSinceLastSpawn: 0,
     waveIdx: 0,
@@ -504,27 +504,46 @@ export function stepSimTick(
     state.runFrame = state.runFrame === 0 ? 1 : 0;
   }
 
-  state.spawnTimer -= dt;
-  if (
-    state.spawnTimer <= 0 &&
-    state.distSinceLastSpawn >= state.minDistBeforeNextSpawn
-  ) {
-    const wave = generateSeededWave(
-      rng,
-      currentScore,
-      cw,
-      groundY,
-      state.waveIdx
-    );
-    state.waveIdx += 1;
+  if (state.waveIdx === 0 && state.tickIdx === 0) {
+    // Spawn wave 0 just past the right edge so it glides smoothly into view on frame 1
+    const wave = generateSeededWave(rng, currentScore, cw, groundY, 0);
+    const entryX = cw + 2;
+    const shiftDelta = entryX - (cw + 24);
+    wave.obstacle.x += shiftDelta;
+    for (const c of wave.coins) {
+      c.x += shiftDelta;
+    }
+    state.waveIdx = 1;
     state.obstacles.push(wave.obstacle);
     for (const c of wave.coins) {
       state.coins.push(c);
     }
     state.minDistBeforeNextSpawn = wave.minClearancePx;
     state.distSinceLastSpawn = 0;
-    const minGap = Math.max(0.68, 1.35 - (state.speed - BASE_SPEED) / 620);
-    state.spawnTimer = minGap + wave.gapJitter * 0.65;
+    state.spawnTimer = 0.85 + wave.gapJitter * 0.5;
+  } else {
+    state.spawnTimer -= dt;
+    if (
+      state.spawnTimer <= 0 &&
+      state.distSinceLastSpawn >= state.minDistBeforeNextSpawn
+    ) {
+      const wave = generateSeededWave(
+        rng,
+        currentScore,
+        cw,
+        groundY,
+        state.waveIdx
+      );
+      state.waveIdx += 1;
+      state.obstacles.push(wave.obstacle);
+      for (const c of wave.coins) {
+        state.coins.push(c);
+      }
+      state.minDistBeforeNextSpawn = wave.minClearancePx;
+      state.distSinceLastSpawn = 0;
+      const minGap = Math.max(0.68, 1.35 - (state.speed - BASE_SPEED) / 620);
+      state.spawnTimer = minGap + wave.gapJitter * 0.65;
+    }
   }
 
   const playerBox = {

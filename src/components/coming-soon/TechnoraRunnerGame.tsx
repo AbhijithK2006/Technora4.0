@@ -456,7 +456,7 @@ export function TechnoraRunnerGame() {
     g.coins = [];
     g.particles = [];
     g.popups = [];
-    g.spawnTimer = 0.75;
+    g.spawnTimer = 0.15;
     g.minDistBeforeNextSpawn = 0;
     g.distSinceLastSpawn = 0;
     g.waveIdx = 0;
@@ -865,10 +865,6 @@ export function TechnoraRunnerGame() {
         const targetH = obs.targetHeight ?? obs.height;
         const isRising = obs.height < targetH - 0.5;
         const baseGroundY = obs.y + obs.height;
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(obs.x - 4, 0, obs.width + 8, baseGroundY);
-        ctx.clip();
 
         // Building body
         ctx.fillStyle = isDarkWorld ? "#000000" : "#2d1458";
@@ -882,13 +878,12 @@ export function TechnoraRunnerGame() {
         // Rooftop parapet / antenna spire
         ctx.fillStyle = isDarkWorld ? "#ffffff" : "#cbf838";
         ctx.fillRect(obs.x + 4, obs.y - 3, obs.width - 8, 3);
-        const spireX = Math.round(obs.x + obs.width / 2 - 1);
-        ctx.fillRect(spireX, obs.y - 9, 2, 6);
+        ctx.fillRect(obs.x + obs.width / 2 - 1, obs.y - 9, 2, 6);
 
-        // Pixel windows emerging from the ground as it rises
+        // Pixel windows emerging from the ground as it rises (no clip mask overhead)
         const cols = obs.width >= 36 ? 3 : 2;
         const gapX = Math.floor((obs.width - 10 - cols * 4) / Math.max(1, cols - 1));
-        for (let wy = obs.y + 7; wy < baseGroundY - 6; wy += 10) {
+        for (let wy = obs.y + 7; wy + 5 <= baseGroundY - 2; wy += 10) {
           for (let c = 0; c < cols; c++) {
             const wx = obs.x + 5 + c * (4 + gapX);
             const lit = (Math.floor((wy - obs.y) / 10) + c) % 3 !== 0;
@@ -902,7 +897,6 @@ export function TechnoraRunnerGame() {
             ctx.fillRect(wx, wy, 4, 5);
           }
         }
-        ctx.restore();
 
         // Ground-rise highlight while emerging
         if (isRising) {
@@ -1054,7 +1048,7 @@ export function TechnoraRunnerGame() {
     };
 
     const tick = (now: number) => {
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      const dt = Math.min(Math.max((now - lastTime) / 1000, 0), 0.05);
       lastTime = now;
 
       if (document.hidden) {
@@ -1108,7 +1102,8 @@ export function TechnoraRunnerGame() {
       let didHit = false;
       if (isPlaying) {
         if (g.rng === null) {
-          // Wait briefly for server session seed before advancing tick 0
+          // Keep ground & stars gliding smoothly while server session seed arrives
+          g.groundOffset = (g.groundOffset + BASE_SPEED * dt) % 32;
           g.runTimer += dt;
           if (g.runTimer >= 0.09) {
             g.runTimer = 0;
@@ -1303,16 +1298,16 @@ export function TechnoraRunnerGame() {
 
       for (const s of g.stars) {
         ctx.fillStyle = isDarkWorld ? "rgba(255, 255, 255, 0.7)" : s.color;
-        ctx.fillRect(s.x | 0, s.y | 0, s.size, s.size);
+        ctx.fillRect(s.x, s.y, s.size, s.size);
       }
 
       // Ground line
       ctx.fillStyle = isDarkWorld ? "#ffffff" : "#cbf838";
       ctx.fillRect(0, groundY, cw, 2);
 
-      // Ground pebbles (smooth sub-tick glide)
+      // Ground pebbles (continuous sub-pixel glide locked to obstacles)
       ctx.fillStyle = isDarkWorld ? "rgba(255, 255, 255, 0.55)" : "#5c388f";
-      const startDx = -(renderGroundOffset | 0);
+      const startDx = -renderGroundOffset;
       for (let dx = startDx; dx < cw; dx += 32) {
         ctx.fillRect(dx, groundY + 8, 10, 2);
         ctx.fillRect(dx + 18, groundY + 14, 6, 2);
@@ -1350,7 +1345,7 @@ export function TechnoraRunnerGame() {
       drawMascot(
         ctx,
         PLAYER_X,
-        Math.round(renderPlayerY),
+        renderPlayerY,
         g.isDucking && g.isGrounded,
         isPlaying ? g.runFrame : 0,
         statusRef.current === "gameover"
@@ -1505,7 +1500,11 @@ export function TechnoraRunnerGame() {
             width={DESKTOP_DIMS.w}
             height={DESKTOP_DIMS.h}
             className="w-full h-auto max-h-[35dvh] sm:max-h-[28dvh] object-contain block"
-            style={{ imageRendering: "pixelated" }}
+            style={{
+              imageRendering: "pixelated",
+              transform: "translateZ(0)",
+              willChange: "transform",
+            }}
           />
 
           {/* High Score Board Overlay */}
