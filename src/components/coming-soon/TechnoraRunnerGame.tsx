@@ -92,6 +92,16 @@ interface GameSessionData {
   reservedName?: string | null;
 }
 
+interface FinishedRunSnapshot {
+  epoch: number;
+  session: GameSessionData | null;
+  sessionPromise: Promise<GameSessionData | null> | null;
+  durationMs: number;
+  totalTicks: number;
+  inputLog: SimInputEvent[];
+  score: number;
+}
+
 async function computeSha256Hex(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input);
   const digest = await window.crypto.subtle.digest("SHA-256", bytes);
@@ -140,10 +150,13 @@ export function TechnoraRunnerGame() {
   const leaderboardRef = useRef<HighScoreEntry[]>([]);
   const reservedNameRef = useRef("");
   const needsNameSaveRef = useRef(false);
+  const runEpochRef = useRef(0);
+  const sessionErrorRef = useRef("");
   const sessionRef = useRef<GameSessionData | null>(null);
   const sessionPromiseRef = useRef<Promise<GameSessionData | null> | null>(
     null
   );
+  const lastFinishedRunRef = useRef<FinishedRunSnapshot | null>(null);
 
   const gameRef = useRef({
     sim: createInitialSimState("desktop"),
@@ -470,60 +483,94 @@ export function TechnoraRunnerGame() {
     setPlayerRank(null);
     playTone(520, 0.07, "square");
 
-    // Request a fresh single-use signed game session + deterministic seed from the server
+    // Request a fresh single-use signed game session + deterministic seed from the server.
+    // Guarded by runEpochRef so a slow response from a previous run can never overwrite a new run.
+    const myEpoch = (runEpochRef.current += 1);
+    sessionErrorRef.current = "";
     sessionRef.current = null;
-    sessionPromiseRef.current = fetch("/api/game/start", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      cache: "no-store",
-      body: JSON.stringify({ viewportMode }),
-    })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        const data = (await res.json()) as GameSessionData;
-        if (
-          data?.token &&
-          data?.sessionId &&
-          data?.nonce &&
-          typeof data.seed === "number"
-        ) {
-          sessionRef.current = data;
-          const serverMode: ViewportMode =
-            data.viewportMode === "mobile" ? "mobile" : "desktop";
-          g.viewportMode = serverMode;
-          g.sim = createInitialSimState(serverMode);
-          dimsRef.current = getDimsForMode(serverMode);
-          g.startedAtMs = Date.now();
-          g.rng = mulberry32(data.seed);
-          if (data.reservedName && !reservedNameRef.current) {
-            const clean = data.reservedName.trim().toUpperCase();
-            reservedNameRef.current = clean;
-            setPlayerName(clean);
-            setHasSavedName(true);
-            try {
-              localStorage.setItem(PERSONAL_NAME_KEY, clean);
-            } catch {
-              // ignore
+    lastFinishedRunRef.current = null;
+
+    const startSessionWithRetry = async (): Promise<GameSessionData | null> => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (runEpochRef.current !== myEpoch) return null;
+        try {
+          const res = await fetch("/api/game/start", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            cache: "no-store",
+            body: JSON.stringify({ viewportMode }),
+          });
+          if (runEpochRef.current !== myEpoch) return null;
+          if (!res.ok) {
+            const errBody = (await res.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            if (res.status >= 500 && attempt === 0) {
+              await new Promise((r) => setTimeout(r, 350));
+              continue;
             }
+            sessionErrorRef.current =
+              errBody.error?.toUpperCase() || "COULD NOT START GAME SESSION";
+            return null;
           }
-          if (typeof data.personalHi === "number" && data.personalHi > 0) {
-            const dbHi = data.personalHi;
-            setPersonalHi(dbHi);
-            try {
-              localStorage.setItem(PERSONAL_HI_KEY, String(dbHi));
-            } catch {
-              // ignore
+          const data = (await res.json()) as GameSessionData;
+          if (runEpochRef.current !== myEpoch) return null;
+          if (
+            data?.token &&
+            data?.sessionId &&
+            data?.nonce &&
+            typeof data.seed === "number"
+          ) {
+            sessionRef.current = data;
+            const serverMode: ViewportMode =
+              data.viewportMode === "mobile" ? "mobile" : "desktop";
+            g.viewportMode = serverMode;
+            g.sim = createInitialSimState(serverMode);
+            dimsRef.current = getDimsForMode(serverMode);
+            g.startedAtMs = Date.now();
+            g.rng = mulberry32(data.seed);
+            if (data.reservedName && !reservedNameRef.current) {
+              const clean = data.reservedName.trim().toUpperCase();
+              reservedNameRef.current = clean;
+              setPlayerName(clean);
+              setHasSavedName(true);
+              try {
+                localStorage.setItem(PERSONAL_NAME_KEY, clean);
+              } catch {
+                // ignore
+              }
             }
+            if (typeof data.personalHi === "number" && data.personalHi > 0) {
+              const dbHi = data.personalHi;
+              setPersonalHi(dbHi);
+              try {
+                localStorage.setItem(PERSONAL_HI_KEY, String(dbHi));
+              } catch {
+                // ignore
+              }
+            }
+            // Re-verify cached name against Neon in case the leaderboard was reset while tab stayed open
+            if (reservedNameRef.current && !data.reservedName) {
+              void fetchGlobalBoard();
+            }
+            return data;
           }
-          // Re-verify cached name against Neon in case the leaderboard was reset while tab stayed open
-          if (reservedNameRef.current && !data.reservedName) {
-            void fetchGlobalBoard();
+          sessionErrorRef.current = "INVALID SESSION RESPONSE";
+          return null;
+        } catch {
+          if (runEpochRef.current !== myEpoch) return null;
+          if (attempt === 0) {
+            await new Promise((r) => setTimeout(r, 350));
+            continue;
           }
-          return data;
+          sessionErrorRef.current = "NETWORK ERROR STARTING SESSION";
+          return null;
         }
-        return null;
-      })
-      .catch(() => null);
+      }
+      return null;
+    };
+
+    sessionPromiseRef.current = startSessionWithRetry();
   }, [fetchGlobalBoard, playTone]);
 
   const submitScoreToNeon = useCallback(
@@ -531,7 +578,8 @@ export function TechnoraRunnerGame() {
       rawName: string,
       scoreToSave: number,
       openBoardOnSuccess: boolean,
-      isNewReservation = false
+      isNewReservation = false,
+      snapshotArg?: FinishedRunSnapshot | null
     ) => {
       const cleanName =
         rawName
@@ -540,24 +588,44 @@ export function TechnoraRunnerGame() {
           .replace(/[^A-Z0-9 _-]/g, "")
           .slice(0, isNewReservation ? 12 : 14) || "PLAYER 01";
 
-      setSavingScore(true);
-      setSaveError("");
+      const snap = snapshotArg ?? lastFinishedRunRef.current;
+      const snapEpoch = snap?.epoch ?? runEpochRef.current;
+      const isCurrentRun = () => runEpochRef.current === snapEpoch;
+
+      if (isCurrentRun()) {
+        setSavingScore(true);
+        setSaveError("");
+      }
 
       try {
-        let activeSession = sessionRef.current;
-        if (!activeSession && sessionPromiseRef.current) {
-          activeSession = await sessionPromiseRef.current;
+        let activeSession = snap?.session ?? null;
+        if (!activeSession && snap?.sessionPromise) {
+          activeSession = await snap.sessionPromise;
+        }
+        if (!activeSession && !snap) {
+          activeSession = sessionRef.current;
+          if (!activeSession && sessionPromiseRef.current) {
+            activeSession = await sessionPromiseRef.current;
+          }
         }
 
         if (!activeSession) {
-          setSaveError("NO ACTIVE GAME SESSION");
+          if (isCurrentRun()) {
+            setSaveError(sessionErrorRef.current || "NO ACTIVE GAME SESSION");
+          }
           return;
         }
 
-        const g = gameRef.current;
-        const durationMs = Math.max(0, Math.round(g.runDurationMs));
-        const totalTicks = Math.max(0, Math.floor(g.sim.tickIdx));
-        const inputLog = g.inputLog.slice(0, MAX_INPUT_EVENTS);
+        const activeSessionId = activeSession.sessionId;
+        const durationMs = snap
+          ? snap.durationMs
+          : Math.max(0, Math.round(gameRef.current.runDurationMs));
+        const totalTicks = snap
+          ? snap.totalTicks
+          : Math.max(0, Math.floor(gameRef.current.sim.tickIdx));
+        const inputLog = snap
+          ? snap.inputLog
+          : gameRef.current.inputLog.slice(0, MAX_INPUT_EVENTS);
 
         let storedPlayerKey = "";
         try {
@@ -591,23 +659,36 @@ export function TechnoraRunnerGame() {
           const errBody = (await res.json().catch(() => ({}))) as {
             error?: string;
           };
-          const errMsg = errBody.error?.toUpperCase() || "COULD NOT SAVE TO NEON DB";
-          // Only drop client session reference if server permanently consumed or rejected it
+          const errMsg =
+            errBody.error?.toUpperCase() || "COULD NOT SAVE TO NEON DB";
+          // Only drop client session reference if server permanently consumed or rejected THIS exact session
           if (
             errMsg.includes("ALREADY CONSUMED") ||
             errMsg.includes("EXPIRED") ||
             errMsg.includes("NOT FOUND")
           ) {
-            sessionRef.current = null;
-            sessionPromiseRef.current = null;
+            if (sessionRef.current?.sessionId === activeSessionId) {
+              sessionRef.current = null;
+              sessionPromiseRef.current = null;
+            }
+            if (lastFinishedRunRef.current?.epoch === snapEpoch) {
+              lastFinishedRunRef.current = null;
+            }
           }
-          setSaveError(errMsg);
+          if (isCurrentRun()) {
+            setSaveError(errMsg);
+          }
           return;
         }
 
-        // Consume client reference on successful save
-        sessionRef.current = null;
-        sessionPromiseRef.current = null;
+        // Only clear sessionRef if it still belongs to THIS finished session (never wipe a newer run!)
+        if (sessionRef.current?.sessionId === activeSessionId) {
+          sessionRef.current = null;
+          sessionPromiseRef.current = null;
+        }
+        if (lastFinishedRunRef.current?.epoch === snapEpoch) {
+          lastFinishedRunRef.current = null;
+        }
 
         const data = (await res.json()) as {
           name?: string;
@@ -651,14 +732,20 @@ export function TechnoraRunnerGame() {
         if (data.me) {
           setMyBoardEntry(data.me);
         }
-        setNeedsNameSave(false);
-        if (openBoardOnSuccess) {
-          setShowBoard(true);
+        if (isCurrentRun()) {
+          setNeedsNameSave(false);
+          if (openBoardOnSuccess) {
+            setShowBoard(true);
+          }
         }
       } catch {
-        setSaveError("NETWORK ERROR SAVING SCORE");
+        if (isCurrentRun()) {
+          setSaveError("NETWORK ERROR SAVING SCORE");
+        }
       } finally {
-        setSavingScore(false);
+        if (isCurrentRun()) {
+          setSavingScore(false);
+        }
       }
     },
     []
@@ -994,13 +1081,30 @@ export function TechnoraRunnerGame() {
       }
 
       if (finalScore > 0) {
+        const snapshot: FinishedRunSnapshot = {
+          epoch: runEpochRef.current,
+          session: sessionRef.current,
+          sessionPromise: sessionPromiseRef.current,
+          durationMs: Math.max(0, Math.round(g.runDurationMs)),
+          totalTicks: Math.max(0, Math.floor(g.sim.tickIdx)),
+          inputLog: g.inputLog.slice(0, MAX_INPUT_EVENTS),
+          score: finalScore,
+        };
+        lastFinishedRunRef.current = snapshot;
         if (reservedNameRef.current) {
           setNeedsNameSave(false);
-          void submitScoreToNeon(reservedNameRef.current, finalScore, false);
+          void submitScoreToNeon(
+            reservedNameRef.current,
+            finalScore,
+            false,
+            false,
+            snapshot
+          );
         } else {
           setNeedsNameSave(true);
         }
       } else {
+        lastFinishedRunRef.current = null;
         setNeedsNameSave(false);
       }
     };
