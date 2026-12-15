@@ -101,6 +101,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${bodyFont.variable} ${displayFont.variable} ${pixelFont.variable} h-full antialiased`}
     >
       <head>
@@ -119,6 +120,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Script id="gtm-datalayer-init" strategy="afterInteractive">
           {`
             window.dataLayer = window.dataLayer || [];
+            window.dataLayer.push({'gtm.start': new Date().getTime(), event: 'gtm.js'});
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
           `}
