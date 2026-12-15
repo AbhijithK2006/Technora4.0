@@ -24,11 +24,11 @@ const pixelFont = Pixelify_Sans({
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.technorafest.com"),
   title: {
-    default: "TECHNORA 4.0 — Tech & Play Festival | SAFI Institute of Advanced Studies",
+    default: "TECHNORA 4.0 - Tech & Play Festival | SAFI Institute of Advanced Studies",
     template: "%s | TECHNORA 4.0",
   },
   description:
-    "TECHNORA 4.0 is a flagship student-led tech and gaming festival at SAFI Institute of Advanced Studies (SIAS), Vazhayur, Kerala. Featuring hackathons, coding competitions, web development, esports tournaments, workshops, and interactive experiences.",
+    "TECHNORA 4.0 at SAFI Institute of Advanced Studies, Vazhayur: hackathons, coding contests, esports tournaments, workshops, and tech & play experiences.",
   keywords: [
     "TECHNORA 4.0",
     "TECHNORA",
@@ -54,7 +54,7 @@ export const metadata: Metadata = {
     "gaming tournament Kerala",
     "tech expo Kerala",
   ],
-  authors: [{ name: "TECHNORA 4.0 Team — SAFI Institute of Advanced Studies" }],
+  authors: [{ name: "TECHNORA 4.0 Team - SAFI Institute of Advanced Studies" }],
   creator: "TECHNORA 4.0",
   publisher: "SAFI Institute of Advanced Studies",
   alternates: {
@@ -65,9 +65,9 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: "https://www.technorafest.com",
     siteName: "TECHNORA 4.0",
-    title: "TECHNORA 4.0 — A New Era of Tech & Play | SIAS Vazhayur",
+    title: "TECHNORA 4.0 - A New Era of Tech & Play | SIAS Vazhayur",
     description:
-      "Where the pixel meets the future. TECHNORA 4.0 brings hackathons, coding competitions, gaming tournaments, workshops, and interactive experiences to SAFI Institute of Advanced Studies.",
+      "Where the pixel meets the future. TECHNORA 4.0 brings hackathons, coding competitions, gaming tournaments, and workshops to SAFI Institute of Advanced Studies.",
     images: [
       {
         url: "/images/technora-logo.jpg",
@@ -79,7 +79,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "TECHNORA 4.0 — Tech & Play Festival",
+    title: "TECHNORA 4.0 - Tech & Play Festival",
     description:
       "Where the pixel meets the future. Coming soon to SAFI Institute of Advanced Studies, Vazhayur.",
     images: ["/images/technora-logo.jpg"],

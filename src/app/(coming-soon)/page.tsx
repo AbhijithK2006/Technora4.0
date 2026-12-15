@@ -7,23 +7,23 @@ import { FloatingPixelMotifs } from "@/components/coming-soon/FloatingPixelMotif
 import { SpaceFloorWalk, WalkingInstaAlien } from "@/components/coming-soon/SpaceFloorWalk";
 
 export const metadata: Metadata = {
-  title: "TECHNORA 4.0 — Coming Soon | Tech & Play Festival",
+  title: "TECHNORA 4.0 - Coming Soon | Tech & Play Festival",
   description:
-    "TECHNORA 4.0 is coming soon to SAFI Institute of Advanced Studies, Vazhayur. Play the TECHNORA Pixel Runner minigame, compete on the global leaderboard, and get ready for Kerala's next-gen tech & gaming fest.",
+    "TECHNORA 4.0 is coming soon to SAFI Institute of Advanced Studies, Vazhayur. Play the Pixel Runner game and compete on the global leaderboard.",
   alternates: {
     canonical: "/",
   },
   openGraph: {
     type: "website",
     url: "https://www.technorafest.com",
-    title: "TECHNORA 4.0 — Coming Soon | Tech & Play Festival",
+    title: "TECHNORA 4.0 - Coming Soon | Tech & Play Festival",
     description:
-      "Play the TECHNORA Pixel Runner minigame, compete on the global Neon leaderboard, and get ready for TECHNORA 4.0 at SAFI Institute of Advanced Studies.",
+      "Play the TECHNORA Pixel Runner game, compete on the global leaderboard, and get ready for TECHNORA 4.0 at SAFI Institute of Advanced Studies.",
     images: ["/images/technora-logo.jpg"],
   },
   twitter: {
     card: "summary_large_image",
-    title: "TECHNORA 4.0 — Coming Soon",
+    title: "TECHNORA 4.0 - Coming Soon",
     description:
       "Where the pixel meets the future. Coming soon to SAFI Institute of Advanced Studies, Vazhayur.",
     images: ["/images/technora-logo.jpg"],
@@ -38,7 +38,7 @@ const STRUCTURED_DATA = {
       name: "TECHNORA 4.0",
       url: "https://www.technorafest.com",
       description:
-        "Official website for TECHNORA 4.0 — A New Era of Tech & Play at SAFI Institute of Advanced Studies.",
+        "Official website for TECHNORA 4.0 - A New Era of Tech & Play at SAFI Institute of Advanced Studies.",
     },
     {
       "@type": "Event",
@@ -73,6 +73,7 @@ export default function ComingSoonPage() {
   return (
     <div className="relative h-dvh bg-pixel-grid text-[#ffffff] overflow-hidden flex flex-col">
       <script
+        id="technora-jsonld"
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
       />
