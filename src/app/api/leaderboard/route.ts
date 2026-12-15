@@ -59,7 +59,12 @@ export async function GET(request: Request) {
 
     return NextResponse.json(
       { configured: true, entries: rows, me },
-      { headers: { "Cache-Control": "no-store" } }
+      {
+        headers: {
+          "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex, nofollow",
+        },
+      }
     );
   } catch (err) {
     console.error("GET /api/leaderboard error:", err);
