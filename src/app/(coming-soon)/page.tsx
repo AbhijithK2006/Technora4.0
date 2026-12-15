@@ -45,6 +45,8 @@ const STRUCTURED_DATA = {
       name: "TECHNORA 4.0",
       description:
         "A two-day student-led technology, hackathon, workshop, and gaming festival at SAFI Institute of Advanced Studies, Vazhayur, Kerala.",
+      startDate: "2027-01-12T09:00:00+05:30",
+      endDate: "2027-01-13T18:00:00+05:30",
       eventStatus: "https://schema.org/EventScheduled",
       eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
       url: "https://www.technorafest.com",
@@ -64,6 +66,18 @@ const STRUCTURED_DATA = {
         name: "SAFI Institute of Advanced Studies",
         url: "https://www.technorafest.com",
         sameAs: ["https://www.instagram.com/technora.fest"],
+      },
+      performer: {
+        "@type": "Organization",
+        name: "SAFI Institute of Advanced Studies",
+      },
+      offers: {
+        "@type": "Offer",
+        url: "https://www.technorafest.com",
+        price: "0",
+        priceCurrency: "INR",
+        availability: "https://schema.org/InStock",
+        validFrom: "2026-12-15T00:00:00+05:30",
       },
     },
   ],
