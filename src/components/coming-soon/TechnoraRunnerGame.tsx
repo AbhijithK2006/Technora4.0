@@ -55,6 +55,7 @@ interface Star {
 const PERSONAL_NAME_KEY = "technora_player_name";
 const PERSONAL_HI_KEY = "technora_personal_hi_score";
 const PERSONAL_KEY_STORAGE = "technora_player_key";
+const PERSONAL_OWNER_TOKEN_KEY = "technora_player_owner_token";
 
 interface HighScoreEntry {
   name: string;
@@ -158,6 +159,8 @@ export function TechnoraRunnerGame() {
     null
   );
   const lastFinishedRunRef = useRef<FinishedRunSnapshot | null>(null);
+  const hasInteractedRef = useRef(false);
+  const lastInputTrustedRef = useRef(true);
 
   const gameRef = useRef({
     sim: createInitialSimState("desktop"),
@@ -167,6 +170,9 @@ export function TechnoraRunnerGame() {
     prevPlayerY: DESKTOP_DIMS.groundY - MASCOT_H,
     desiredDuck: false,
     appliedDuck: false,
+    lastJumpTrusted: true,
+    lastDuckTrusted: true,
+    duckStartTick: -1,
     accumulator: 0,
     inputLog: [] as SimInputEvent[],
     lastDisplayedScore: 0,
@@ -310,7 +316,21 @@ export function TechnoraRunnerGame() {
       const q = reservedNameRef.current
         ? `?name=${encodeURIComponent(reservedNameRef.current)}`
         : "";
-      const res = await fetch(`/api/leaderboard${q}`, { cache: "no-store" });
+      let ownerToken = "";
+      try {
+        ownerToken =
+          localStorage.getItem(PERSONAL_OWNER_TOKEN_KEY) ??
+          localStorage.getItem(PERSONAL_KEY_STORAGE) ??
+          "";
+      } catch {
+        ownerToken = "";
+      }
+      const res = await fetch(`/api/leaderboard${q}`, {
+        cache: "no-store",
+        headers: ownerToken
+          ? { "X-Technora-Owner-Token": ownerToken }
+          : undefined,
+      });
       if (!res.ok) return;
       const data = (await res.json()) as {
         configured?: boolean;
@@ -502,6 +522,9 @@ export function TechnoraRunnerGame() {
     g.prevPlayerY = dims.groundY - MASCOT_H;
     g.desiredDuck = false;
     g.appliedDuck = false;
+    g.lastJumpTrusted = true;
+    g.lastDuckTrusted = true;
+    g.duckStartTick = -1;
     g.accumulator = 0;
     g.inputLog = [];
     g.lastDisplayedScore = 0;
@@ -559,11 +582,19 @@ export function TechnoraRunnerGame() {
       for (let attempt = 0; attempt < 2; attempt++) {
         if (runEpochRef.current !== myEpoch) return null;
         try {
+          const navWithWd = navigator as Navigator & { webdriver?: boolean };
           const res = await fetch("/api/game/start", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             cache: "no-store",
-            body: JSON.stringify({ viewportMode }),
+            body: JSON.stringify({
+              viewportMode,
+              clientSignals: {
+                webdriver: Boolean(navWithWd.webdriver),
+                hasInteracted: hasInteractedRef.current,
+                isTrustedStart: lastInputTrustedRef.current,
+              },
+            }),
           });
           if (runEpochRef.current !== myEpoch) return null;
           if (!res.ok) {
@@ -695,7 +726,10 @@ export function TechnoraRunnerGame() {
 
         let storedPlayerKey = "";
         try {
-          storedPlayerKey = localStorage.getItem(PERSONAL_KEY_STORAGE) ?? "";
+          storedPlayerKey =
+            localStorage.getItem(PERSONAL_OWNER_TOKEN_KEY) ??
+            localStorage.getItem(PERSONAL_KEY_STORAGE) ??
+            "";
         } catch {
           storedPlayerKey = "";
         }
@@ -712,6 +746,7 @@ export function TechnoraRunnerGame() {
             name: cleanName,
             score: scoreToSave,
             isNewReservation,
+            ownerToken: storedPlayerKey,
             playerKey: storedPlayerKey,
             token: activeSession.token,
             totalTicks,
@@ -764,6 +799,7 @@ export function TechnoraRunnerGame() {
 
         const data = (await res.json()) as {
           name?: string;
+          ownerToken?: string;
           playerKey?: string;
           entries?: HighScoreEntry[];
           rank?: number;
@@ -781,8 +817,15 @@ export function TechnoraRunnerGame() {
 
         try {
           localStorage.setItem(PERSONAL_NAME_KEY, assignedName);
-          if (typeof data.playerKey === "string" && data.playerKey) {
-            localStorage.setItem(PERSONAL_KEY_STORAGE, data.playerKey);
+          const nextToken =
+            typeof data.ownerToken === "string" && data.ownerToken
+              ? data.ownerToken
+              : typeof data.playerKey === "string" && data.playerKey
+                ? data.playerKey
+                : "";
+          if (nextToken) {
+            localStorage.setItem(PERSONAL_OWNER_TOKEN_KEY, nextToken);
+            localStorage.setItem(PERSONAL_KEY_STORAGE, nextToken);
           }
           const nextPersonal =
             typeof data.me?.score === "number" ? data.me.score : scoreToSave;
@@ -834,29 +877,37 @@ export function TechnoraRunnerGame() {
     [finalRunScore, playerName, savingScore, submitScoreToNeon]
   );
 
-  const triggerJump = useCallback(() => {
-    const current = statusRef.current;
-    if (current === "idle" || current === "gameover") {
-      if (current === "gameover" && needsNameSaveRef.current) {
+  const triggerJump = useCallback(
+    (isTrusted = true) => {
+      hasInteractedRef.current = true;
+      lastInputTrustedRef.current = isTrusted;
+      const current = statusRef.current;
+      if (current === "idle" || current === "gameover") {
+        if (current === "gameover" && needsNameSaveRef.current) {
+          return;
+        }
+        resetAndStart();
         return;
       }
-      resetAndStart();
-      return;
-    }
-    const g = gameRef.current;
-    if (g.rng) {
-      if (g.sim.isGrounded) {
-        g.pendingJump = true;
-        g.jumpBufferUntilMs = 0;
-      } else {
-        // 110ms jump buffer so tapping just before landing triggers immediately
-        g.jumpBufferUntilMs = performance.now() + 110;
+      const g = gameRef.current;
+      g.lastJumpTrusted = isTrusted;
+      if (g.rng) {
+        if (g.sim.isGrounded) {
+          g.pendingJump = true;
+          g.jumpBufferUntilMs = 0;
+        } else {
+          // 110ms jump buffer so tapping just before landing triggers immediately
+          g.jumpBufferUntilMs = performance.now() + 110;
+        }
       }
-    }
-  }, [resetAndStart]);
+    },
+    [resetAndStart]
+  );
 
-  const setDucking = useCallback((duck: boolean) => {
+  const setDucking = useCallback((duck: boolean, isTrusted = true) => {
+    hasInteractedRef.current = true;
     if (statusRef.current !== "playing") return;
+    gameRef.current.lastDuckTrusted = isTrusted;
     gameRef.current.desiredDuck = duck;
   }, []);
 
@@ -868,31 +919,33 @@ export function TechnoraRunnerGame() {
       if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
         e.preventDefault();
         if (!e.repeat) {
-          triggerJump();
+          triggerJump(e.isTrusted);
         }
       } else if (e.code === "ArrowDown" || e.code === "KeyS") {
         e.preventDefault();
-        setDucking(true);
+        setDucking(true, e.isTrusted);
       } else if (
         e.code === "KeyR" &&
         statusRef.current === "gameover" &&
         !needsNameSaveRef.current
       ) {
         e.preventDefault();
+        hasInteractedRef.current = true;
+        lastInputTrustedRef.current = e.isTrusted;
         resetAndStart();
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code === "ArrowDown" || e.code === "KeyS") {
-        setDucking(false);
+        setDucking(false, e.isTrusted);
       }
     };
 
     const onPointerDown = (e: PointerEvent) => {
       if (statusRef.current !== "playing") return;
       if ((e.target as HTMLElement | null)?.closest("button, a, input")) return;
-      triggerJump();
+      triggerJump(e.isTrusted);
     };
 
     window.addEventListener("keydown", onKeyDown);
@@ -1316,7 +1369,11 @@ export function TechnoraRunnerGame() {
                 if (g.sim.isGrounded && g.inputLog.length < MAX_INPUT_EVENTS) {
                   g.jumpBufferUntilMs = 0;
                   tickInputs.push(1);
-                  g.inputLog.push([g.sim.tickIdx, 1]);
+                  g.inputLog.push([
+                    g.sim.tickIdx,
+                    1,
+                    { isTrusted: g.lastJumpTrusted },
+                  ]);
                 }
               }
               if (
@@ -1325,7 +1382,28 @@ export function TechnoraRunnerGame() {
               ) {
                 const code: SimInputCode = g.desiredDuck ? 2 : 3;
                 tickInputs.push(code);
-                g.inputLog.push([g.sim.tickIdx, code]);
+                if (code === 2) {
+                  g.duckStartTick = g.sim.tickIdx;
+                  g.inputLog.push([
+                    g.sim.tickIdx,
+                    2,
+                    { isTrusted: g.lastDuckTrusted },
+                  ]);
+                } else {
+                  const heldTicks =
+                    g.duckStartTick >= 0
+                      ? Math.max(1, g.sim.tickIdx - g.duckStartTick)
+                      : 1;
+                  g.inputLog.push([
+                    g.sim.tickIdx,
+                    3,
+                    {
+                      isTrusted: g.lastDuckTrusted,
+                      durationTicks: heldTicks,
+                    },
+                  ]);
+                  g.duckStartTick = -1;
+                }
                 g.appliedDuck = g.desiredDuck;
               }
 
@@ -1429,6 +1507,7 @@ export function TechnoraRunnerGame() {
             ) {
               g.lastCheckpointMs = simElapsedMs;
               const ckptToken = sessionRef.current.token;
+              const ckptTick = g.sim.tickIdx;
               const ckptDist = Math.floor(g.sim.distance / 14);
               const ckptCoins = g.sim.coinsCollected;
               const ckptJumps = g.sim.jumps;
@@ -1437,6 +1516,7 @@ export function TechnoraRunnerGame() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                   token: ckptToken,
+                  tick: ckptTick,
                   distanceScore: ckptDist,
                   coinsCollected: ckptCoins,
                   jumps: ckptJumps,
@@ -1781,7 +1861,7 @@ export function TechnoraRunnerGame() {
               </p>
               <button
                 type="button"
-                onClick={triggerJump}
+                onClick={(e) => triggerJump(e.isTrusted)}
                 className="px-3.5 py-1.5 sm:px-5 sm:py-2.5 bg-[#cbf838] text-[#17003a] text-[11px] sm:text-sm font-bold uppercase tracking-wider hover:bg-[#ffffff] transition-colors cursor-pointer"
                 style={{ fontFamily: "var(--font-pixel)" }}
               >

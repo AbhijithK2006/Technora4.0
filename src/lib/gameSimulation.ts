@@ -4,8 +4,8 @@ export const MOBILE_DIMS = { w: 440, h: 220, groundY: 185 } as const;
 export type ViewportMode = "desktop" | "mobile";
 
 export const FIXED_DT = 1 / 60;
-export const MAX_RUN_TICKS = 3600 * 60; // 60 minutes @ 60Hz
-export const MAX_INPUT_EVENTS = 15_000;
+export const MAX_RUN_TICKS = 7200 * 60; // 2 hours @ 60Hz
+export const MAX_INPUT_EVENTS = 30_000;
 
 export const MASCOT_PX = 4; // 11x8 grid -> 44x32 px
 export const MASCOT_W = 11 * MASCOT_PX; // 44
@@ -58,11 +58,21 @@ export interface SeededWaveResult {
 }
 
 /**
- * Compact input event: [tickIdx, code]
+ * Optional physical/timing metadata recorded per input event.
+ */
+export interface SimInputMeta {
+  isTrusted?: boolean;
+  durationTicks?: number;
+}
+
+/**
+ * Compact input event: [tickIdx, code] or [tickIdx, code, meta]
  * 1 = jump (if grounded), 2 = duck start, 3 = duck end
  */
 export type SimInputCode = 1 | 2 | 3;
-export type SimInputEvent = [number, SimInputCode];
+export type SimInputEvent =
+  | [number, SimInputCode]
+  | [number, SimInputCode, SimInputMeta];
 
 export interface SimState {
   cw: number;
@@ -679,20 +689,28 @@ export interface ReplayVerificationResult {
   obstaclesPassed: number;
   gameOver: boolean;
   endTick: number | null;
+  obstacleSpawnCount?: number;
+}
+
+export interface ReplayRunOptions {
+  requireTrustedEvents?: boolean;
+  expectedViewportMode?: ViewportMode;
 }
 
 /**
  * Authoritative server-side full deterministic replay.
  * Independently simulates every tick from the signed seed and input log to
- * compute the exact legitimate score and detect collision bypass / god-mode.
+ * compute the exact legitimate score and detect collision bypass, god-mode,
+ * and seed-ahead oracle solver scripts.
  */
 export function replayRun(params: {
   seed: number;
   viewportMode: ViewportMode;
   inputLog: SimInputEvent[];
   totalTicks: number;
+  options?: ReplayRunOptions;
 }): ReplayVerificationResult {
-  const { seed, viewportMode, inputLog, totalTicks } = params;
+  const { seed, viewportMode, inputLog, totalTicks, options } = params;
   const emptyFail = (reason: string): ReplayVerificationResult => ({
     valid: false,
     reason,
@@ -705,6 +723,16 @@ export function replayRun(params: {
     endTick: null,
   });
 
+  if (viewportMode !== "desktop" && viewportMode !== "mobile") {
+    return emptyFail("Invalid viewport mode");
+  }
+  if (
+    options?.expectedViewportMode &&
+    options.expectedViewportMode !== viewportMode
+  ) {
+    return emptyFail("Viewport mode mismatch");
+  }
+
   if (
     !Number.isInteger(totalTicks) ||
     totalTicks < 0 ||
@@ -713,18 +741,23 @@ export function replayRun(params: {
     return emptyFail("Invalid run tick count");
   }
 
-  if (inputLog.length > MAX_INPUT_EVENTS) {
+  if (!Array.isArray(inputLog) || inputLog.length > MAX_INPUT_EVENTS) {
     return emptyFail("Input log exceeds maximum size");
   }
 
-  // Validate inputLog strictly before replaying
+  // Validate inputLog strictly & check human plausibility before replaying
   let prevTick = 0;
+  let zeroDurationBursts = 0;
+  let lastDuckStartTick = -1;
+  let untrustedCount = 0;
+  const jumpTicks: number[] = [];
+
   for (let i = 0; i < inputLog.length; i++) {
     const entry = inputLog[i];
-    if (!Array.isArray(entry) || entry.length !== 2) {
+    if (!Array.isArray(entry) || (entry.length !== 2 && entry.length !== 3)) {
       return emptyFail("Malformed input event");
     }
-    const [tick, code] = entry;
+    const [tick, code, meta] = entry;
     if (
       !Number.isInteger(tick) ||
       tick < 0 ||
@@ -736,12 +769,62 @@ export function replayRun(params: {
     if (code !== 1 && code !== 2 && code !== 3) {
       return emptyFail("Invalid input event code");
     }
+    if (entry.length === 3) {
+      if (!meta || typeof meta !== "object" || Array.isArray(meta)) {
+        return emptyFail("Malformed input event metadata");
+      }
+      if (meta.isTrusted !== undefined && typeof meta.isTrusted !== "boolean") {
+        return emptyFail("Invalid input trust flag");
+      }
+      if (meta.isTrusted === false) {
+        untrustedCount += 1;
+      }
+      if (meta.durationTicks !== undefined) {
+        if (
+          !Number.isInteger(meta.durationTicks) ||
+          meta.durationTicks < 0 ||
+          meta.durationTicks > MAX_RUN_TICKS
+        ) {
+          return emptyFail("Invalid input duration ticks");
+        }
+        if (meta.durationTicks === 0 && code === 3) {
+          zeroDurationBursts += 1;
+        }
+      }
+    } else if (options?.requireTrustedEvents) {
+      return emptyFail("Missing physical input metadata");
+    }
+
+    if (code === 2) {
+      lastDuckStartTick = tick;
+    } else if (code === 3 && lastDuckStartTick === tick) {
+      zeroDurationBursts += 1;
+    }
+
+    if (code === 1) {
+      jumpTicks.push(tick);
+    }
+
+    // Sliding 1-second (60-tick) window density cap: >= 15 events/sec is non-human
+    if (i >= 14 && tick - inputLog[i - 14][0] < 60) {
+      return emptyFail("Impossible input density detected");
+    }
+
     prevTick = tick;
+  }
+
+  if (untrustedCount > 0) {
+    return emptyFail("Synthetic untrusted input events detected");
+  }
+  if (zeroDurationBursts > 3) {
+    return emptyFail("Synthetic zero-duration input bursts detected");
   }
 
   const state = createInitialSimState(viewportMode);
   const rng = mulberry32(seed);
   let inputCursor = 0;
+  let lastWaveIdx = state.waveIdx;
+  const obstacleSpawnTicks: number[] = [];
 
   for (let t = 0; t < totalTicks; t++) {
     const tickInputs: SimInputCode[] = [];
@@ -755,12 +838,38 @@ export function replayRun(params: {
 
     stepSimTick(state, rng, tickInputs);
 
+    if (state.waveIdx > lastWaveIdx) {
+      obstacleSpawnTicks.push(t);
+      lastWaveIdx = state.waveIdx;
+    }
+
     if (state.gameOver) {
       // Allow at most 2 trailing ticks for boundary rounding
       if (state.endTick !== null && state.endTick < totalTicks - 2) {
         return emptyFail("Fatal collision detected earlier in replay");
       }
       break;
+    }
+  }
+
+  // Flag consistent sub-human reaction latency right at obstacle spawn ticks
+  if (jumpTicks.length >= 15 && obstacleSpawnTicks.length >= 12) {
+    let subHumanSpawnJumps = 0;
+    let spawnPtr = 0;
+    for (const jt of jumpTicks) {
+      while (
+        spawnPtr + 1 < obstacleSpawnTicks.length &&
+        obstacleSpawnTicks[spawnPtr + 1] <= jt
+      ) {
+        spawnPtr += 1;
+      }
+      const delta = jt - obstacleSpawnTicks[spawnPtr];
+      if (delta >= 0 && delta <= 2) {
+        subHumanSpawnJumps += 1;
+      }
+    }
+    if (subHumanSpawnJumps >= 6) {
+      return emptyFail("Sub-human reaction timing detected");
     }
   }
 
@@ -776,5 +885,6 @@ export function replayRun(params: {
     obstaclesPassed: state.obstaclesPassed,
     gameOver: state.gameOver,
     endTick: state.endTick,
+    obstacleSpawnCount: obstacleSpawnTicks.length,
   };
 }

@@ -8,12 +8,13 @@ export const metadata: Metadata = {
   description:
     `Explore ${ARTICLES.length} stories on TECHNORA 4.0 hackathons, workshops, web development, gaming, and student innovation at SIAS Vazhayur.`,
   keywords: [
+    "Techfest in Kerala",
+    "Techfest in Kozhikode",
+    "college techfest Kerala",
     "TECHNORA 4.0 blog",
     "TECHNORA articles",
     "SAFI Institute of Advanced Studies tech fest",
     "Kerala hackathon stories",
-    "quantum computing workshop Kerala",
-    "AI digital marketing workshop",
     "student tech leadership",
     "web development competition",
   ],
@@ -50,6 +51,35 @@ export default function ArticlesIndexPage() {
       name: "TECHNORA 4.0",
       url: "https://www.technorafest.com",
     },
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: ARTICLES.length,
+      itemListElement: ARTICLES.map((article, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        url: `https://www.technorafest.com/blogs/${article.slug}`,
+        name: article.title,
+      })),
+    },
+  };
+
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: "https://www.technorafest.com",
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Blogs",
+        item: "https://www.technorafest.com/blogs",
+      },
+    ],
   };
 
   return (
@@ -57,6 +87,10 @@ export default function ArticlesIndexPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="space-y-3 max-w-2xl mb-10">

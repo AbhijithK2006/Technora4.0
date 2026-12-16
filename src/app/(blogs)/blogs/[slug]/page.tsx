@@ -35,17 +35,30 @@ export async function generateMetadata({
     alternates: {
       canonical: `/blogs/${article.slug}`,
     },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-snippet": -1,
+        "max-image-preview": "large",
+        "max-video-preview": -1,
+      },
+    },
     openGraph: {
       type: "article",
       url: `https://www.technorafest.com/blogs/${article.slug}`,
       title: article.title,
       description: article.metaDescription,
       tags: article.keywords,
+      images: ["/images/technora-logo.jpg"],
     },
     twitter: {
       card: "summary_large_image",
       title: article.title,
       description: article.metaDescription,
+      images: ["/images/technora-logo.jpg"],
     },
   };
 }
@@ -76,10 +89,13 @@ export default async function ArticleDetailPage({
 
   const articleJsonLd = {
     "@context": "https://schema.org",
-    "@type": "Article",
+    "@type": "BlogPosting",
     headline: article.title,
     description: article.metaDescription,
     keywords: article.keywords.join(", "),
+    articleSection: article.category,
+    wordCount: article.wordCount,
+    inLanguage: "en-IN",
     image: "https://www.technorafest.com/images/technora-logo.jpg",
     mainEntityOfPage: {
       "@type": "WebPage",
@@ -89,12 +105,42 @@ export default async function ArticleDetailPage({
     author: {
       "@type": "Organization",
       name: "TECHNORA 4.0 Editorial Team",
+      url: "https://www.technorafest.com",
     },
     publisher: {
       "@type": "Organization",
       name: "TECHNORA 4.0 — SAFI Institute of Advanced Studies",
       url: "https://www.technorafest.com",
+      logo: {
+        "@type": "ImageObject",
+        url: "https://www.technorafest.com/images/technora-logo.jpg",
+      },
     },
+  };
+
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: "https://www.technorafest.com",
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Blogs",
+        item: "https://www.technorafest.com/blogs",
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: article.title,
+        item: `https://www.technorafest.com/blogs/${article.slug}`,
+      },
+    ],
   };
 
   return (
@@ -102,6 +148,10 @@ export default async function ArticleDetailPage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
       <ReadingProgress />
 

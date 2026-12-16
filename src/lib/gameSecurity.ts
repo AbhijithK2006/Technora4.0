@@ -162,11 +162,128 @@ export function computeRunProof(params: {
   return crypto.createHash("sha256").update(raw).digest("hex");
 }
 
+export function generateOwnerToken(): string {
+  return crypto.randomBytes(32).toString("hex");
+}
+
+export function hashOwnerToken(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
 export function hashOwnerKey(key: string): string {
   return crypto
     .createHash("sha256")
     .update(`technora-owner:${key}`)
     .digest("hex");
+}
+
+/**
+ * Constant-time verification of a client owner token against either the modern
+ * SHA-256(token) hash or legacy salted hash (`owner_key_hash`).
+ */
+export function verifyOwnerTokenHash(
+  providedToken: string,
+  storedTokenHash: string | null,
+  legacyKeyHash?: string | null
+): boolean {
+  if (!providedToken) return false;
+  const targets = [storedTokenHash, legacyKeyHash].filter(
+    (h): h is string => Boolean(h && h.length === 64)
+  );
+  if (targets.length === 0) return false;
+
+  const candidates = [
+    hashOwnerToken(providedToken),
+    hashOwnerKey(providedToken),
+  ];
+
+  for (const cand of candidates) {
+    const a = Buffer.from(cand, "utf8");
+    for (const target of targets) {
+      const b = Buffer.from(target, "utf8");
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export interface ClientAutomationSignals {
+  webdriver?: boolean;
+  hasInteracted?: boolean;
+  isTrustedStart?: boolean;
+}
+
+export async function verifyStartBotMitigation(params: {
+  request: Request;
+  turnstileToken?: unknown;
+  clientSignals?: unknown;
+}): Promise<{ ok: boolean; status: number; reason?: string; elevatedRisk: boolean }> {
+  const { request, turnstileToken, clientSignals } = params;
+  const ua = request.headers.get("user-agent") ?? "";
+  const headlessUaPattern =
+    /(HeadlessChrome|Playwright|Puppeteer|Selenium|PhantomJS|Phantom|Nightmare)/i;
+  const isHeadlessUa = headlessUaPattern.test(ua);
+
+  const signals =
+    clientSignals && typeof clientSignals === "object" && !Array.isArray(clientSignals)
+      ? (clientSignals as ClientAutomationSignals)
+      : {};
+
+  if (signals.webdriver === true || isHeadlessUa) {
+    return {
+      ok: false,
+      status: 403,
+      reason: "Automated browser environments are not permitted",
+      elevatedRisk: true,
+    };
+  }
+
+  const secretKey = process.env.TURNSTILE_SECRET_KEY;
+  if (secretKey) {
+    if (typeof turnstileToken !== "string" || !turnstileToken.trim()) {
+      return {
+        ok: false,
+        status: 403,
+        reason: "Bot verification challenge required",
+        elevatedRisk: true,
+      };
+    }
+    try {
+      const formData = new URLSearchParams();
+      formData.append("secret", secretKey);
+      formData.append("response", turnstileToken.trim());
+      const verifyRes = await fetch(
+        "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+        {
+          method: "POST",
+          body: formData,
+        }
+      );
+      const outcome = (await verifyRes.json()) as { success?: boolean };
+      if (!outcome?.success) {
+        return {
+          ok: false,
+          status: 403,
+          reason: "Bot verification failed",
+          elevatedRisk: true,
+        };
+      }
+    } catch {
+      return {
+        ok: false,
+        status: 503,
+        reason: "Unable to verify bot challenge",
+        elevatedRisk: true,
+      };
+    }
+  }
+
+  const elevatedRisk =
+    signals.hasInteracted === false || signals.isTrustedStart === false;
+
+  return { ok: true, status: 200, elevatedRisk };
 }
 
 export function escapeLikePattern(value: string): string {
@@ -257,18 +374,24 @@ export function validateReplayTiming(params: {
   replayedScore: number;
   totalTicks: number;
   elapsedMs: number;
+  startedAt: number;
   clientDurationMs: number;
   checkpoints: number;
+  lastCheckpointTick: number;
   lastCheckpointScore: number;
+  lastCheckpointAt: number;
   isNewReservation: boolean;
 }): { valid: boolean; reason?: string } {
   const {
     replayedScore,
     totalTicks,
     elapsedMs,
+    startedAt,
     clientDurationMs,
     checkpoints,
+    lastCheckpointTick,
     lastCheckpointScore,
+    lastCheckpointAt,
     isNewReservation,
   } = params;
 
@@ -277,7 +400,7 @@ export function validateReplayTiming(params: {
   if (elapsedMs < 500 && replayedScore > 0) {
     return { valid: false, reason: "Round duration too short" };
   }
-  if (elapsedMs > 3_600_000) {
+  if (elapsedMs > 7_200_000) {
     return { valid: false, reason: "Game session expired" };
   }
   if (clientDurationMs < 0 || clientDurationMs > elapsedMs + 5000) {
@@ -307,9 +430,30 @@ export function validateReplayTiming(params: {
   if (replayedScore > 1500 && checkpoints < 1) {
     return { valid: false, reason: "Missing in-run verification checkpoint" };
   }
+  if (simElapsedMs > 28_000) {
+    const minExpectedCkpts = Math.floor((simElapsedMs - 10_000) / 18_000);
+    if (checkpoints < minExpectedCkpts) {
+      return { valid: false, reason: "Insufficient checkpoint progression" };
+    }
+  }
+
+  if (totalTicks < lastCheckpointTick) {
+    return { valid: false, reason: "Run ticks regressed below checkpoint" };
+  }
 
   if (replayedScore < lastCheckpointScore) {
     return { valid: false, reason: "Score regressed below checkpoint" };
+  }
+
+  if (lastCheckpointAt > 0 && lastCheckpointTick > 0) {
+    const ckptWallElapsedMs = lastCheckpointAt - startedAt;
+    const ckptSimElapsedMs = lastCheckpointTick * FIXED_DT * 1000;
+    if (Math.abs(ckptWallElapsedMs - ckptSimElapsedMs) > 4500) {
+      return {
+        valid: false,
+        reason: "Checkpoint timing inconsistent with replay",
+      };
+    }
   }
 
   return { valid: true };

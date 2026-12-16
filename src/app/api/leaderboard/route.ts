@@ -1,16 +1,18 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { ensureLeaderboardTable } from "@/lib/neon";
+import { ensureLeaderboardTable, getPool } from "@/lib/neon";
 import {
   attachDeviceCookie,
   checkCompositeRateLimit,
   computeInputDigest,
   computeRunProof,
   escapeLikePattern,
+  generateOwnerToken,
   getClientIpHash,
   getOrCreateDeviceContext,
-  hashOwnerKey,
+  hashOwnerToken,
   validateReplayTiming,
+  verifyOwnerTokenHash,
   verifySessionToken,
 } from "@/lib/gameSecurity";
 import {
@@ -28,6 +30,14 @@ function shuffleArray<T>(arr: T[]): T[] {
     arr[j] = tmp;
   }
   return arr;
+}
+
+class HttpRouteError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
 }
 
 export async function GET(request: Request) {
@@ -48,6 +58,8 @@ export async function GET(request: Request) {
       .toUpperCase()
       .replace(/[^A-Z0-9 _-]/g, "")
       .slice(0, 14);
+    const headerOwnerToken =
+      request.headers.get("x-technora-owner-token")?.trim() ?? "";
 
     const rows = await sql`
       SELECT player_name AS name, high_score AS score
@@ -56,27 +68,59 @@ export async function GET(request: Request) {
       LIMIT 15;
     `;
 
+    // Prevent arbitrary ?name= spoofing: only return `me` if matched by verified
+    // HTTP-only device_hash cookie OR verified X-Technora-Owner-Token header.
     let me: { name: string; score: number; rank: number } | null = null;
-    const lookupRows = cleanName
-      ? await sql`
-          SELECT player_name AS name, high_score AS score, updated_at
-          FROM technora_scores
-          WHERE player_name = ${cleanName}
-          LIMIT 1;
-        `
-      : !device.isNew
-        ? await sql`
-            SELECT player_name AS name, high_score AS score, updated_at
-            FROM technora_scores
-            WHERE device_hash = ${device.deviceHash}
-            ORDER BY high_score DESC, updated_at ASC
-            LIMIT 1;
-          `
-        : [];
+    let verifiedRow:
+      | { name: string; score: number; updated_at: unknown }
+      | undefined;
 
-    if (lookupRows.length > 0) {
-      const userScore = Number(lookupRows[0].score);
-      const userUpdatedAt = lookupRows[0].updated_at;
+    if (cleanName && (!device.isNew || headerOwnerToken)) {
+      const candidateRows = await sql`
+        SELECT player_name AS name, high_score AS score, owner_token_hash, owner_key_hash, device_hash, updated_at
+        FROM technora_scores
+        WHERE player_name = ${cleanName}
+        LIMIT 1;
+      `;
+      if (candidateRows.length > 0) {
+        const cand = candidateRows[0];
+        const tokenMatches = verifyOwnerTokenHash(
+          headerOwnerToken,
+          cand.owner_token_hash ? String(cand.owner_token_hash) : null,
+          cand.owner_key_hash ? String(cand.owner_key_hash) : null
+        );
+        const deviceMatches =
+          !device.isNew &&
+          Boolean(cand.device_hash) &&
+          String(cand.device_hash) === device.deviceHash;
+        if (tokenMatches || deviceMatches) {
+          verifiedRow = {
+            name: String(cand.name),
+            score: Number(cand.score),
+            updated_at: cand.updated_at,
+          };
+        }
+      }
+    } else if (!device.isNew) {
+      const deviceRows = await sql`
+        SELECT player_name AS name, high_score AS score, updated_at
+        FROM technora_scores
+        WHERE device_hash = ${device.deviceHash}
+        ORDER BY high_score DESC, updated_at ASC
+        LIMIT 1;
+      `;
+      if (deviceRows.length > 0) {
+        verifiedRow = {
+          name: String(deviceRows[0].name),
+          score: Number(deviceRows[0].score),
+          updated_at: deviceRows[0].updated_at,
+        };
+      }
+    }
+
+    if (verifiedRow) {
+      const userScore = verifiedRow.score;
+      const userUpdatedAt = verifiedRow.updated_at;
       const rankRows = await sql`
         SELECT COUNT(*)::int + 1 AS rank
         FROM technora_scores
@@ -84,7 +128,7 @@ export async function GET(request: Request) {
            OR (high_score = ${userScore} AND updated_at < ${userUpdatedAt});
       `;
       me = {
-        name: String(lookupRows[0].name),
+        name: verifiedRow.name,
         score: userScore,
         rank: Number(rankRows[0]?.rank ?? 1),
       };
@@ -115,7 +159,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const sql = await ensureLeaderboardTable();
-    if (!sql) {
+    const pool = getPool();
+    if (!sql || !pool) {
       return NextResponse.json(
         { error: "DATABASE_URL is not configured" },
         { status: 503 }
@@ -143,6 +188,7 @@ export async function POST(request: Request) {
       name?: unknown;
       score?: unknown;
       isNewReservation?: unknown;
+      ownerToken?: unknown;
       playerKey?: unknown;
       token?: unknown;
       totalTicks?: unknown;
@@ -151,7 +197,7 @@ export async function POST(request: Request) {
       proof?: unknown;
     };
 
-    // 1. Strict input validation (before consuming session)
+    // 1. Strict input validation (before touching session row)
     if (typeof body.token !== "string" || !body.token) {
       return NextResponse.json(
         { error: "Missing game session token" },
@@ -171,7 +217,7 @@ export async function POST(request: Request) {
       typeof body.score !== "number" ||
       !Number.isInteger(body.score) ||
       body.score < 0 ||
-      body.score > 250_000
+      body.score > 500_000
     ) {
       return NextResponse.json(
         { error: "Invalid score value" },
@@ -220,9 +266,9 @@ export async function POST(request: Request) {
       .replace(/[^A-Z0-9 _-]/g, "")
       .slice(0, maxNameLen);
 
-    if (!baseName) {
+    if (!baseName || !/^[A-Z0-9 _-]{1,14}$/.test(baseName)) {
       return NextResponse.json(
-        { error: "Player name is required" },
+        { error: "Valid player name is required (A-Z, 0-9, space, _, -)" },
         { status: 400 }
       );
     }
@@ -253,33 +299,33 @@ export async function POST(request: Request) {
       );
     }
 
-    // 3. Look up active session (non-consuming read so recoverable name errors don't burn it)
-    const sessionRows = await sql`
-      SELECT started_at, seed, viewport_mode, checkpoints, last_checkpoint_score, used
-      FROM technora_game_sessions
+    // 3. Atomic single-use session consumption BEFORE calling replayRun
+    const consumedRows = await sql`
+      UPDATE technora_game_sessions
+      SET consumed_at = NOW(),
+          used = TRUE
       WHERE session_id = ${session.sessionId}
         AND nonce = ${session.nonce}
         AND seed = ${session.seed}
         AND ip_hash = ${ipHash}
         AND device_hash = ${device.deviceHash}
-      LIMIT 1;
+        AND consumed_at IS NULL
+        AND used = FALSE
+        AND expires_at > NOW()
+      RETURNING started_at, seed, viewport_mode, checkpoints, checkpoint_count,
+                last_checkpoint_tick, last_checkpoint_score, last_checkpoint_at;
     `;
 
-    if (sessionRows.length === 0) {
+    if (consumedRows.length === 0) {
       return NextResponse.json(
-        { error: "Game session not found or device mismatch" },
-        { status: 409 }
-      );
-    }
-    if (sessionRows[0].used === true) {
-      return NextResponse.json(
-        { error: "Game session already consumed" },
+        { error: "Game session already consumed, expired, or not found" },
         { status: 409 }
       );
     }
 
+    const sessionRow = consumedRows[0];
     const serverViewportMode =
-      sessionRows[0].viewport_mode === "mobile" ? "mobile" : "desktop";
+      sessionRow.viewport_mode === "mobile" ? "mobile" : "desktop";
     if (serverViewportMode !== session.viewportMode) {
       return NextResponse.json(
         { error: "Session viewport mismatch" },
@@ -287,12 +333,15 @@ export async function POST(request: Request) {
       );
     }
 
-    // 4. Authoritative server-side deterministic replay (blocks god-mode & fake telemetry)
+    // 4. Authoritative server-side deterministic replay & oracle defense
     const replayed = replayRun({
       seed: session.seed,
       viewportMode: serverViewportMode,
       inputLog,
       totalTicks: body.totalTicks,
+      options: {
+        expectedViewportMode: serverViewportMode,
+      },
     });
 
     if (!replayed.valid) {
@@ -310,18 +359,26 @@ export async function POST(request: Request) {
     }
 
     // 5. Timing & checkpoint verification
-    const serverStartedAt = Number(sessionRows[0].started_at);
-    const checkpoints = Number(sessionRows[0].checkpoints ?? 0);
-    const lastCheckpointScore = Number(sessionRows[0].last_checkpoint_score ?? 0);
+    const serverStartedAt = Number(sessionRow.started_at);
+    const checkpointCount = Math.max(
+      Number(sessionRow.checkpoint_count ?? 0),
+      Number(sessionRow.checkpoints ?? 0)
+    );
+    const lastCheckpointTick = Number(sessionRow.last_checkpoint_tick ?? 0);
+    const lastCheckpointScore = Number(sessionRow.last_checkpoint_score ?? 0);
+    const lastCheckpointAt = Number(sessionRow.last_checkpoint_at ?? 0);
     const elapsedMs = Date.now() - serverStartedAt;
 
     const timingCheck = validateReplayTiming({
       replayedScore: replayed.score,
       totalTicks: body.totalTicks,
       elapsedMs,
+      startedAt: serverStartedAt,
       clientDurationMs: body.durationMs,
-      checkpoints,
+      checkpoints: checkpointCount,
+      lastCheckpointTick,
       lastCheckpointScore,
+      lastCheckpointAt,
       isNewReservation,
     });
 
@@ -332,236 +389,242 @@ export async function POST(request: Request) {
       );
     }
 
-    // 6. Sybil guard + collision-free unique name reservation & ownership verification
+    // 6. Transactional leaderboard write, owner token hardening, and atomic suffix allocation
+    const providedToken =
+      typeof body.ownerToken === "string" && body.ownerToken
+        ? body.ownerToken
+        : typeof body.playerKey === "string"
+          ? body.playerKey
+          : "";
+    const cleanScore = replayed.score;
+
+    const client = await pool.connect();
     let finalName = baseName;
-    let issuedPlayerKey: string | null = null;
-    let ownerKeyHash: string;
+    let issuedOwnerToken: string | null = null;
+    let userScore = cleanScore;
+    let rank = 1;
+    let topEntries: Array<{ name: string; score: number }> = [];
 
-    const checkDeviceSlotCap = async (): Promise<boolean> => {
-      const deviceSlots = await sql`
-        SELECT COUNT(*)::int AS cnt
-        FROM technora_scores
-        WHERE device_hash = ${device.deviceHash};
-      `;
-      return Number(deviceSlots[0]?.cnt ?? 0) < 2;
-    };
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+        baseName.slice(0, 11),
+      ]);
 
-    if (isNewReservation) {
-      if (!(await checkDeviceSlotCap())) {
-        return NextResponse.json(
-          {
-            error:
-              "Device limit reached: maximum 2 reserved leaderboard names per browser",
-          },
-          { status: 403 }
+      const checkDeviceSlotCap = async (): Promise<boolean> => {
+        const res = await client.query<{ cnt: number }>(
+          `SELECT COUNT(*)::int AS cnt FROM technora_scores WHERE device_hash = $1`,
+          [device.deviceHash]
         );
-      }
+        return Number(res.rows[0]?.cnt ?? 0) < 2;
+      };
 
-      const existing = await sql`
-        SELECT 1 FROM technora_scores WHERE player_name = ${finalName} LIMIT 1;
-      `;
+      let ownerTokenHash: string;
 
-      if (existing.length > 0) {
-        const prefix12 = baseName.slice(0, 12);
-        const prefix11 = baseName.slice(0, 11);
-        const escaped12 = `${escapeLikePattern(prefix12)}%`;
-        const escaped11 = `${escapeLikePattern(prefix11)}%`;
-        const takenRows = await sql`
-          SELECT player_name
-          FROM technora_scores
-          WHERE player_name LIKE ${escaped12} ESCAPE '\'
-             OR player_name LIKE ${escaped11} ESCAPE '\';
-        `;
-        const takenSet = new Set(takenRows.map((r) => String(r.player_name)));
-
-        let allocated: string | null = null;
-        const twoDigitPool = shuffleArray(
-          Array.from({ length: 90 }, (_, idx) => String(10 + idx))
-        );
-        for (const suffix of twoDigitPool) {
-          const candidate = `${prefix12}${suffix}`;
-          if (!takenSet.has(candidate)) {
-            allocated = candidate;
-            break;
-          }
+      if (isNewReservation) {
+        if (!(await checkDeviceSlotCap())) {
+          throw new HttpRouteError(
+            403,
+            "Device limit reached: maximum 2 reserved leaderboard names per browser"
+          );
         }
 
-        if (!allocated) {
-          const threeDigitPool = shuffleArray(
-            Array.from({ length: 900 }, (_, idx) => String(100 + idx))
+        const existingRes = await client.query(
+          `SELECT 1 FROM technora_scores WHERE player_name = $1 FOR UPDATE LIMIT 1`,
+          [finalName]
+        );
+
+        if (existingRes.rows.length > 0) {
+          const prefix12 = baseName.slice(0, 12);
+          const prefix11 = baseName.slice(0, 11);
+          const escaped12 = `${escapeLikePattern(prefix12)}%`;
+          const escaped11 = `${escapeLikePattern(prefix11)}%`;
+          const takenRes = await client.query<{ player_name: string }>(
+            `SELECT player_name FROM technora_scores WHERE player_name LIKE $1 ESCAPE '\\' OR player_name LIKE $2 ESCAPE '\\' FOR UPDATE`,
+            [escaped12, escaped11]
           );
-          for (const suffix of threeDigitPool) {
-            const candidate = `${prefix11}${suffix}`;
+          const takenSet = new Set(takenRes.rows.map((r) => r.player_name));
+
+          let allocated: string | null = null;
+          const twoDigitPool = shuffleArray(
+            Array.from({ length: 90 }, (_, idx) => String(10 + idx))
+          );
+          for (const suffix of twoDigitPool) {
+            const candidate = `${prefix12}${suffix}`;
             if (!takenSet.has(candidate)) {
               allocated = candidate;
               break;
             }
           }
+
+          if (!allocated) {
+            const threeDigitPool = shuffleArray(
+              Array.from({ length: 900 }, (_, idx) => String(100 + idx))
+            );
+            for (const suffix of threeDigitPool) {
+              const candidate = `${prefix11}${suffix}`;
+              if (!takenSet.has(candidate)) {
+                allocated = candidate;
+                break;
+              }
+            }
+          }
+
+          if (!allocated) {
+            throw new HttpRouteError(
+              409,
+              "All suffix slots for this name are taken. Please choose another name."
+            );
+          }
+
+          finalName = allocated;
         }
 
-        if (!allocated) {
-          return NextResponse.json(
-            {
-              error:
-                "All suffix slots for this name are taken. Please choose another name.",
-            },
-            { status: 409 }
-          );
-        }
-
-        finalName = allocated;
-      }
-
-      issuedPlayerKey = crypto.randomBytes(24).toString("hex");
-      ownerKeyHash = hashOwnerKey(issuedPlayerKey);
-    } else {
-      const existingOwner = await sql`
-        SELECT owner_key_hash, device_hash
-        FROM technora_scores
-        WHERE player_name = ${finalName}
-        LIMIT 1;
-      `;
-
-      if (existingOwner.length === 0) {
-        // Prevent bypassing the per-device slot cap by sending isNewReservation: false
-        if (!(await checkDeviceSlotCap())) {
-          return NextResponse.json(
-            {
-              error:
-                "Device limit reached: maximum 2 reserved leaderboard names per browser",
-            },
-            { status: 403 }
-          );
-        }
-        issuedPlayerKey = crypto.randomBytes(24).toString("hex");
-        ownerKeyHash = hashOwnerKey(issuedPlayerKey);
-      } else if (existingOwner[0].owner_key_hash) {
-        const storedHash = String(existingOwner[0].owner_key_hash);
-        const storedDevice = String(existingOwner[0].device_hash ?? "");
-        const providedKey =
-          typeof body.playerKey === "string" ? body.playerKey : "";
-        const keyMatches = (() => {
-          if (!providedKey) return false;
-          const providedHash = hashOwnerKey(providedKey);
-          const hashA = Buffer.from(providedHash, "utf8");
-          const hashB = Buffer.from(storedHash, "utf8");
-          return (
-            hashA.length === hashB.length &&
-            crypto.timingSafeEqual(hashA, hashB)
-          );
-        })();
-
-        // Allow reclaim if same HTTP-only device cookie even after localStorage clear
-        const deviceMatches =
-          !device.isNew && storedDevice && storedDevice === device.deviceHash;
-
-        if (!keyMatches && !deviceMatches) {
-          return NextResponse.json(
-            { error: "Player ownership verification failed" },
-            { status: 403 }
-          );
-        }
-        if (!keyMatches && deviceMatches) {
-          issuedPlayerKey = crypto.randomBytes(24).toString("hex");
-          ownerKeyHash = hashOwnerKey(issuedPlayerKey);
-        } else {
-          ownerKeyHash = storedHash;
-        }
+        issuedOwnerToken = generateOwnerToken();
+        ownerTokenHash = hashOwnerToken(issuedOwnerToken);
       } else {
-        const storedDevice = String(existingOwner[0].device_hash ?? "");
-        if (storedDevice && storedDevice !== device.deviceHash) {
-          return NextResponse.json(
-            { error: "Player ownership verification failed" },
-            { status: 403 }
+        const existingOwnerRes = await client.query<{
+          owner_token_hash: string | null;
+          owner_key_hash: string | null;
+          device_hash: string | null;
+        }>(
+          `SELECT owner_token_hash, owner_key_hash, device_hash FROM technora_scores WHERE player_name = $1 FOR UPDATE LIMIT 1`,
+          [finalName]
+        );
+
+        if (existingOwnerRes.rows.length === 0) {
+          if (!(await checkDeviceSlotCap())) {
+            throw new HttpRouteError(
+              403,
+              "Device limit reached: maximum 2 reserved leaderboard names per browser"
+            );
+          }
+          issuedOwnerToken = generateOwnerToken();
+          ownerTokenHash = hashOwnerToken(issuedOwnerToken);
+        } else {
+          const row = existingOwnerRes.rows[0];
+          const storedTokenHash = row.owner_token_hash;
+          const storedKeyHash = row.owner_key_hash;
+          const storedDevice = String(row.device_hash ?? "");
+
+          const hasStoredSecret = Boolean(storedTokenHash || storedKeyHash);
+          const tokenMatches = verifyOwnerTokenHash(
+            providedToken,
+            storedTokenHash,
+            storedKeyHash
           );
+          const deviceMatches =
+            !device.isNew &&
+            Boolean(storedDevice) &&
+            storedDevice === device.deviceHash;
+
+          if (hasStoredSecret && !tokenMatches && !deviceMatches) {
+            throw new HttpRouteError(
+              403,
+              "Player ownership verification failed"
+            );
+          }
+          if (!hasStoredSecret && storedDevice && storedDevice !== device.deviceHash) {
+            throw new HttpRouteError(
+              403,
+              "Player ownership verification failed"
+            );
+          }
+
+          if (!tokenMatches) {
+            issuedOwnerToken = generateOwnerToken();
+            ownerTokenHash = hashOwnerToken(issuedOwnerToken);
+          } else {
+            ownerTokenHash =
+              storedTokenHash ?? hashOwnerToken(providedToken);
+          }
         }
-        issuedPlayerKey = crypto.randomBytes(24).toString("hex");
-        ownerKeyHash = hashOwnerKey(issuedPlayerKey);
       }
-    }
 
-    // 7. Atomically consume single-use session token right before writing score
-    const consumed = await sql`
-      UPDATE technora_game_sessions
-      SET used = TRUE
-      WHERE session_id = ${session.sessionId}
-        AND nonce = ${session.nonce}
-        AND seed = ${session.seed}
-        AND ip_hash = ${ipHash}
-        AND device_hash = ${device.deviceHash}
-        AND used = FALSE
-      RETURNING session_id;
-    `;
-
-    if (consumed.length === 0) {
-      return NextResponse.json(
-        { error: "Game session already consumed" },
-        { status: 409 }
+      const shouldRotateToken = Boolean(issuedOwnerToken);
+      await client.query(
+        `INSERT INTO technora_scores (
+           player_name, high_score, owner_token_hash, owner_key_hash, device_hash, updated_at
+         )
+         VALUES ($1, $2, $3, $3, $4, NOW())
+         ON CONFLICT (player_name)
+         DO UPDATE SET
+           high_score = GREATEST(technora_scores.high_score, EXCLUDED.high_score),
+           owner_token_hash = CASE
+             WHEN $5 THEN EXCLUDED.owner_token_hash
+             ELSE COALESCE(technora_scores.owner_token_hash, EXCLUDED.owner_token_hash)
+           END,
+           owner_key_hash = CASE
+             WHEN $5 THEN EXCLUDED.owner_key_hash
+             ELSE COALESCE(technora_scores.owner_key_hash, EXCLUDED.owner_key_hash)
+           END,
+           device_hash = COALESCE(NULLIF(technora_scores.device_hash, ''), EXCLUDED.device_hash),
+           updated_at = CASE
+             WHEN EXCLUDED.high_score > technora_scores.high_score THEN NOW()
+             ELSE technora_scores.updated_at
+           END;`,
+        [finalName, cleanScore, ownerTokenHash, device.deviceHash, shouldRotateToken]
       );
+
+      const topRes = await client.query<{ name: string; score: number }>(
+        `SELECT player_name AS name, high_score AS score
+         FROM technora_scores
+         ORDER BY high_score DESC, updated_at ASC
+         LIMIT 15;`
+      );
+      topEntries = topRes.rows.map((r) => ({
+        name: String(r.name),
+        score: Number(r.score),
+      }));
+
+      const userRes = await client.query<{ score: number; updated_at: unknown }>(
+        `SELECT high_score AS score, updated_at
+         FROM technora_scores
+         WHERE player_name = $1
+         LIMIT 1;`,
+        [finalName]
+      );
+      userScore = Number(userRes.rows[0]?.score ?? cleanScore);
+      const userUpdatedAt = userRes.rows[0]?.updated_at;
+
+      const rankRes = userUpdatedAt
+        ? await client.query<{ rank: number }>(
+            `SELECT COUNT(*)::int + 1 AS rank
+             FROM technora_scores
+             WHERE high_score > $1
+                OR (high_score = $1 AND updated_at < $2);`,
+            [userScore, userUpdatedAt]
+          )
+        : await client.query<{ rank: number }>(
+            `SELECT COUNT(*)::int + 1 AS rank
+             FROM technora_scores
+             WHERE high_score > $1;`,
+            [userScore]
+          );
+      rank = Number(rankRes.rows[0]?.rank ?? 1);
+
+      await client.query("COMMIT");
+    } catch (txErr) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (txErr instanceof HttpRouteError) {
+        return NextResponse.json(
+          { error: txErr.message },
+          { status: txErr.status }
+        );
+      }
+      throw txErr;
+    } finally {
+      client.release();
     }
-
-    // Always persist the authoritative server-replayed score
-    const cleanScore = replayed.score;
-    const shouldRotateKey = Boolean(issuedPlayerKey);
-
-    await sql`
-      INSERT INTO technora_scores (
-        player_name, high_score, owner_key_hash, device_hash, updated_at
-      )
-      VALUES (
-        ${finalName}, ${cleanScore}, ${ownerKeyHash}, ${device.deviceHash}, NOW()
-      )
-      ON CONFLICT (player_name)
-      DO UPDATE SET
-        high_score = GREATEST(technora_scores.high_score, EXCLUDED.high_score),
-        owner_key_hash = CASE
-          WHEN ${shouldRotateKey} THEN EXCLUDED.owner_key_hash
-          ELSE technora_scores.owner_key_hash
-        END,
-        device_hash = COALESCE(NULLIF(technora_scores.device_hash, ''), EXCLUDED.device_hash),
-        updated_at = CASE
-          WHEN EXCLUDED.high_score > technora_scores.high_score THEN NOW()
-          ELSE technora_scores.updated_at
-        END;
-    `;
-
-    const rows = await sql`
-      SELECT player_name AS name, high_score AS score
-      FROM technora_scores
-      ORDER BY high_score DESC, updated_at ASC
-      LIMIT 15;
-    `;
-
-    const userRows = await sql`
-      SELECT high_score AS score, updated_at
-      FROM technora_scores
-      WHERE player_name = ${finalName}
-      LIMIT 1;
-    `;
-    const userScore = Number(userRows[0]?.score ?? cleanScore);
-    const userUpdatedAt = userRows[0]?.updated_at;
-
-    const rankRows = userUpdatedAt
-      ? await sql`
-          SELECT COUNT(*)::int + 1 AS rank
-          FROM technora_scores
-          WHERE high_score > ${userScore}
-             OR (high_score = ${userScore} AND updated_at < ${userUpdatedAt});
-        `
-      : await sql`
-          SELECT COUNT(*)::int + 1 AS rank
-          FROM technora_scores
-          WHERE high_score > ${userScore};
-        `;
-
-    const rank = Number(rankRows[0]?.rank ?? 1);
 
     const res = NextResponse.json(
       {
         ok: true,
         name: finalName,
-        ...(issuedPlayerKey ? { playerKey: issuedPlayerKey } : {}),
-        entries: rows,
+        ...(issuedOwnerToken
+          ? { ownerToken: issuedOwnerToken, playerKey: issuedOwnerToken }
+          : {}),
+        entries: topEntries,
         rank,
         me: { name: finalName, score: userScore, rank },
       },

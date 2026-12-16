@@ -7,6 +7,7 @@ import {
   createSessionToken,
   getClientIpHash,
   getOrCreateDeviceContext,
+  verifyStartBotMitigation,
 } from "@/lib/gameSecurity";
 import type { ViewportMode } from "@/lib/gameSimulation";
 
@@ -20,13 +21,43 @@ export async function POST(request: Request) {
       );
     }
 
+    let viewportMode: ViewportMode = "desktop";
+    let turnstileToken: unknown;
+    let clientSignals: unknown;
+    try {
+      const body = (await request.json()) as {
+        viewportMode?: unknown;
+        turnstileToken?: unknown;
+        clientSignals?: unknown;
+      };
+      if (body?.viewportMode === "mobile") {
+        viewportMode = "mobile";
+      }
+      turnstileToken = body?.turnstileToken;
+      clientSignals = body?.clientSignals;
+    } catch {
+      // Allow empty POST body (defaults to desktop)
+    }
+
+    const botCheck = await verifyStartBotMitigation({
+      request,
+      turnstileToken,
+      clientSignals,
+    });
+    if (!botCheck.ok) {
+      return NextResponse.json(
+        { error: botCheck.reason ?? "Automated requests blocked" },
+        { status: botCheck.status }
+      );
+    }
+
     const ipHash = getClientIpHash(request);
     const device = getOrCreateDeviceContext(request);
     const allowed = await checkCompositeRateLimit(sql, {
       action: "start",
       ipHash,
       deviceHash: device.deviceHash,
-      perDeviceMax: 20,
+      perDeviceMax: botCheck.elevatedRisk ? 5 : 20,
       perIpMax: 200,
       windowMs: 60_000,
     });
@@ -37,35 +68,34 @@ export async function POST(request: Request) {
       );
     }
 
-    let viewportMode: ViewportMode = "desktop";
-    try {
-      const body = (await request.json()) as { viewportMode?: unknown };
-      if (body?.viewportMode === "mobile") {
-        viewportMode = "mobile";
-      }
-    } catch {
-      // Allow empty POST body (defaults to desktop)
-    }
-
     const sessionId = crypto.randomUUID();
     const nonce = crypto.randomBytes(16).toString("hex");
     const seed = crypto.randomInt(1, 0x7fffffff);
     const startedAt = Date.now();
 
+    // Enforce single active run per device by superseding prior unconsumed sessions
+    await sql`
+      UPDATE technora_game_sessions
+      SET used = TRUE,
+          consumed_at = COALESCE(consumed_at, NOW())
+      WHERE device_hash = ${device.deviceHash}
+        AND (consumed_at IS NULL OR used = FALSE);
+    `;
+
     // Probabilistically prune expired sessions (1 in 20 starts) to keep /start fast
     if (crypto.randomInt(0, 20) === 0) {
       await sql`
         DELETE FROM technora_game_sessions
-        WHERE created_at < NOW() - INTERVAL '2 hours';
+        WHERE created_at < NOW() - INTERVAL '3 hours';
       `;
     }
 
     const insertPromise = sql`
       INSERT INTO technora_game_sessions (
-        session_id, nonce, seed, viewport_mode, started_at, ip_hash, device_hash, used
+        session_id, nonce, seed, viewport_mode, started_at, ip_hash, device_hash, used, consumed_at, expires_at
       )
       VALUES (
-        ${sessionId}, ${nonce}, ${seed}, ${viewportMode}, ${startedAt}, ${ipHash}, ${device.deviceHash}, FALSE
+        ${sessionId}, ${nonce}, ${seed}, ${viewportMode}, ${startedAt}, ${ipHash}, ${device.deviceHash}, FALSE, NULL, NOW() + INTERVAL '2 hours'
       );
     `;
 
