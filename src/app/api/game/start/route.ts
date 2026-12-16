@@ -26,8 +26,8 @@ export async function POST(request: Request) {
       action: "start",
       ipHash,
       deviceHash: device.deviceHash,
-      perDeviceMax: 10,
-      perIpMax: 150,
+      perDeviceMax: 20,
+      perIpMax: 200,
       windowMs: 60_000,
     });
     if (!allowed) {

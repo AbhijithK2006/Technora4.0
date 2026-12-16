@@ -133,6 +133,7 @@ export function TechnoraRunnerGame() {
   const [finalRunScore, setFinalRunScore] = useState(0);
   const [savingScore, setSavingScore] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [canRetrySave, setCanRetrySave] = useState(false);
   const [playerRank, setPlayerRank] = useState<number | null>(null);
   const [myBoardEntry, setMyBoardEntry] = useState<{
     name: string;
@@ -480,6 +481,7 @@ export function TechnoraRunnerGame() {
     setShowBoard(false);
     setNeedsNameSave(false);
     setSaveError("");
+    setCanRetrySave(false);
     setPlayerRank(null);
     playTone(520, 0.07, "square");
 
@@ -595,6 +597,7 @@ export function TechnoraRunnerGame() {
       if (isCurrentRun()) {
         setSavingScore(true);
         setSaveError("");
+        setCanRetrySave(false);
       }
 
       try {
@@ -677,6 +680,12 @@ export function TechnoraRunnerGame() {
           }
           if (isCurrentRun()) {
             setSaveError(errMsg);
+            setCanRetrySave(
+              Boolean(lastFinishedRunRef.current) &&
+                !errMsg.includes("ALREADY CONSUMED") &&
+                !errMsg.includes("EXPIRED") &&
+                !errMsg.includes("NOT FOUND")
+            );
           }
           return;
         }
@@ -734,6 +743,7 @@ export function TechnoraRunnerGame() {
         }
         if (isCurrentRun()) {
           setNeedsNameSave(false);
+          setCanRetrySave(false);
           if (openBoardOnSuccess) {
             setShowBoard(true);
           }
@@ -741,6 +751,7 @@ export function TechnoraRunnerGame() {
       } catch {
         if (isCurrentRun()) {
           setSaveError("NETWORK ERROR SAVING SCORE");
+          setCanRetrySave(Boolean(lastFinishedRunRef.current));
         }
       } finally {
         if (isCurrentRun()) {
@@ -1791,9 +1802,28 @@ export function TechnoraRunnerGame() {
                   </div>
                 )}
                 {saveError && (
-                  <p className="text-[8px] sm:text-[9px] text-[#ff3864] font-mono mt-1 leading-tight">
-                    {saveError}
-                  </p>
+                  <div className="mt-1 flex flex-col items-center gap-1">
+                    <p className="text-[8px] sm:text-[9px] text-[#ff3864] font-mono leading-tight">
+                      {saveError}
+                    </p>
+                    {canRetrySave && !needsNameSave && !savingScore && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void submitScoreToNeon(
+                            reservedNameRef.current || playerName,
+                            finalRunScore,
+                            false,
+                            false,
+                            lastFinishedRunRef.current
+                          )
+                        }
+                        className="px-2 py-0.5 border border-[#cbf838] text-[#cbf838] text-[8px] sm:text-[9px] font-mono uppercase hover:bg-[#cbf838] hover:text-[#17003a] transition-colors cursor-pointer"
+                      >
+                        ↻ RETRY SAVE
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 

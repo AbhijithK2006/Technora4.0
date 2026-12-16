@@ -128,8 +128,8 @@ export async function POST(request: Request) {
       action: "submit",
       ipHash,
       deviceHash: device.deviceHash,
-      perDeviceMax: 8,
-      perIpMax: 100,
+      perDeviceMax: 20,
+      perIpMax: 200,
       windowMs: 60_000,
     });
     if (!allowed) {
