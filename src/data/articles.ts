@@ -33,7 +33,7 @@ export interface Article {
 export const EVENT_INFO = {
   name: "TECHNORA 4.0",
   previousEdition: "TECHNORA 3.0",
-  dates: "12–13 January 2027",
+  dates: "11–12 January 2027",
   venue: "SAFI Institute of Advanced Study",
   location: "Vazhayur",
   digitalHighlightViews: "2.58M+",
@@ -290,7 +290,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Exemplifying this collaborative spirit is TECHNORA 4.0, the upcoming inter-collegiate technology festival hosted at SAFI Institute of Advanced Study (Autonomous), Vazhayur on 1213 January 2027. Organized by the Department of Computer Science & Application in collaboration with IEDC and IIC, TECHNORA 4.0 is designed as a unified platform bringing together diverse technical competitions, applied workshops, interactive problem-solving challenges, and creative student showcases."
+        "text": "Exemplifying this collaborative spirit is TECHNORA 4.0, the upcoming inter-collegiate technology festival hosted at SAFI Institute of Advanced Study (Autonomous), Vazhayur on 11–12 January 2027. Organized by the Department of Computer Science & Application in collaboration with IEDC and IIC, TECHNORA 4.0 is designed as a unified platform bringing together diverse technical competitions, applied workshops, interactive problem-solving challenges, and creative student showcases."
       },
       {
         "type": "paragraph",
@@ -581,7 +581,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "If you are looking for an upcoming inter-collegiate technology festival easily accessible from Kozhikode, explore TECHNORA 4.0, hosted at SAFI Institute of Advanced Study (Autonomous), Vazhayur—located just minutes from the Kozhikode border—on 1213 January 2027. Organized by the Department of Computer Science & Application in collaboration with IEDC and IIC, TECHNORA 4.0 brings together technical competitions, hands-on workshops, interactive challenges, and collaborative student showcases under one roof."
+        "text": "If you are looking for an upcoming inter-collegiate technology festival easily accessible from Kozhikode, explore TECHNORA 4.0, hosted at SAFI Institute of Advanced Study (Autonomous), Vazhayur—located just minutes from the Kozhikode border—on 11–12 January 2027. Organized by the Department of Computer Science & Application in collaboration with IEDC and IIC, TECHNORA 4.0 brings together technical competitions, hands-on workshops, interactive challenges, and collaborative student showcases under one roof."
       },
       {
         "type": "bullets",
@@ -800,7 +800,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "At TECHNORA 4.0, hosted at SAFI Institute of Advanced Study (Autonomous), Vazhayur on 1213 January 2027, the organizing committee from the Department of"
+        "text": "At TECHNORA 4.0, hosted at SAFI Institute of Advanced Study (Autonomous), Vazhayur on 11–12 January 2027, the organizing committee from the Department of"
       },
       {
         "type": "paragraph",
@@ -1036,7 +1036,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Contributing directly to this growing regional ecosystem is TECHNORA 4.0, hosted at SAFI Institute of Advanced Study (Autonomous), Vazhayur—conveniently located right next to Kozhikode—on 1213 January 2027. Organized by the Department of Computer Science & Application in collaboration with IEDC and IIC, TECHNORA 4.0 is built to bring students from Kozhikode, Malappuram, and across Kerala together through shared technical competitions, applied workshops, and interactive challenges."
+        "text": "Contributing directly to this growing regional ecosystem is TECHNORA 4.0, hosted at SAFI Institute of Advanced Study (Autonomous), Vazhayur—conveniently located right next to Kozhikode—on 11–12 January 2027. Organized by the Department of Computer Science & Application in collaboration with IEDC and IIC, TECHNORA 4.0 is built to bring students from Kozhikode, Malappuram, and across Kerala together through shared technical competitions, applied workshops, and interactive challenges."
       },
       {
         "type": "bullets",
@@ -1293,7 +1293,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "If you apply this five-point checklist to upcoming campus festivals, TECHNORA 4.0— hosted at SAFI Institute of Advanced Study (Autonomous), Vazhayur on 1213 January 2027—offers a clear example of what to look for. Organized by the Department of Computer Science & Application in collaboration with IEDC and IIC, TECHNORA 4.0 brings together proposed technical contests, applied workshops (including topics such as Stock Market & Trading), interactive puzzle challenges, and transparent online schedules designed for students across departments."
+        "text": "If you apply this five-point checklist to upcoming campus festivals, TECHNORA 4.0— hosted at SAFI Institute of Advanced Study (Autonomous), Vazhayur on 11–12 January 2027—offers a clear example of what to look for. Organized by the Department of Computer Science & Application in collaboration with IEDC and IIC, TECHNORA 4.0 brings together proposed technical contests, applied workshops (including topics such as Stock Market & Trading), interactive puzzle challenges, and transparent online schedules designed for students across departments."
       },
       {
         "type": "bullets",
@@ -1564,7 +1564,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Designed specifically around meaningful student growth, TECHNORA 4.0 takes place at SAFI Institute of Advanced Study (Autonomous), Vazhayur on 1213 January 2027. Organized by the Department of Computer Science & Application in collaboration with IEDC and IIC, TECHNORA 4.0 brings together technical competitions, applied skill workshops, interactive problem-solving games, and collaborative student showcases in an inclusive inter-collegiate environment."
+        "text": "Designed specifically around meaningful student growth, TECHNORA 4.0 takes place at SAFI Institute of Advanced Study (Autonomous), Vazhayur on 11–12 January 2027. Organized by the Department of Computer Science & Application in collaboration with IEDC and IIC, TECHNORA 4.0 brings together technical competitions, applied skill workshops, interactive problem-solving games, and collaborative student showcases in an inclusive inter-collegiate environment."
       },
       {
         "type": "paragraph",
@@ -1838,7 +1838,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "At TECHNORA 4.0, hosted at SAFI Institute of Advanced Study (Autonomous), Vazhayur on 1213 January 2027, every competition, workshop, and interactive challenge is"
+        "text": "At TECHNORA 4.0, hosted at SAFI Institute of Advanced Study (Autonomous), Vazhayur on 11–12 January 2027, every competition, workshop, and interactive challenge is"
       },
       {
         "type": "paragraph",
@@ -2133,7 +2133,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Embodying this spirit of cross-disciplinary participation is TECHNORA 4.0, hosted at SAFI Institute of Advanced Study (Autonomous), Vazhayur on 1213 January 2027. Organized by the Department of Computer Science & Application in collaboration with IEDC and IIC, TECHNORA 4.0 welcomes undergraduate students from diverse academic backgrounds to collaborate, compete, and learn together."
+        "text": "Embodying this spirit of cross-disciplinary participation is TECHNORA 4.0, hosted at SAFI Institute of Advanced Study (Autonomous), Vazhayur on 11–12 January 2027. Organized by the Department of Computer Science & Application in collaboration with IEDC and IIC, TECHNORA 4.0 welcomes undergraduate students from diverse academic backgrounds to collaborate, compete, and learn together."
       },
       {
         "type": "paragraph",
@@ -2402,7 +2402,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "According to the supplied event proposal, TECHNORA 4.0 is proposed for 1213 January 2027 at SAFI Institute of Advanced Study, Vazhayur."
+        "text": "According to the supplied event proposal, TECHNORA 4.0 is proposed for 11–12 January 2027 at SAFI Institute of Advanced Study, Vazhayur."
       },
       {
         "type": "paragraph",
@@ -2655,7 +2655,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "According to the supplied event proposal, TECHNORA 4.0 is proposed for 1213 January 2027 at SAFI Institute of Advanced Study, Vazhayur."
+        "text": "According to the supplied event proposal, TECHNORA 4.0 is proposed for 11–12 January 2027 at SAFI Institute of Advanced Study, Vazhayur."
       },
       {
         "type": "paragraph",
@@ -3056,7 +3056,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "According to the supplied event proposal, TECHNORA 4.0 is proposed for 1213 January 2027 at SAFI Institute of Advanced Study, Vazhayur."
+        "text": "According to the supplied event proposal, TECHNORA 4.0 is proposed for 11–12 January 2027 at SAFI Institute of Advanced Study, Vazhayur."
       },
       {
         "type": "paragraph",
@@ -3308,7 +3308,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "According to the supplied event proposal, TECHNORA 4.0 is proposed for 1213 January 2027 at SAFI Institute of Advanced Study, Vazhayur."
+        "text": "According to the supplied event proposal, TECHNORA 4.0 is proposed for 11–12 January 2027 at SAFI Institute of Advanced Study, Vazhayur."
       },
       {
         "type": "paragraph",
@@ -3572,7 +3572,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "According to the supplied event proposal, TECHNORA 4.0 is proposed for 1213 January 2027 at SAFI Institute of Advanced Study, Vazhayur."
+        "text": "According to the supplied event proposal, TECHNORA 4.0 is proposed for 11–12 January 2027 at SAFI Institute of Advanced Study, Vazhayur."
       },
       {
         "type": "paragraph",
@@ -3737,7 +3737,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "TECHNORA 4.0 is being planned as a technical and event-oriented programme, with workshops included in the preliminary proposal. The proposal lists 12–13 January 2027 at SAFI Institute of Advanced Study, Vazhayur, as the proposed dates and venue. These details should be treated as preliminary until confirmed by the organisers."
+        "text": "TECHNORA 4.0 is being planned as a technical and event-oriented programme, with workshops included in the preliminary proposal. The proposal lists 11–12 January 2027 at SAFI Institute of Advanced Study, Vazhayur, as the proposed dates and venue. These details should be treated as preliminary until confirmed by the organisers."
       },
       {
         "type": "paragraph",
@@ -3876,7 +3876,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "This is also a useful way to think about TECHNORA 4.0. The preliminary proposal identifies 12–13 January 2027 at SAFI Institute of Advanced Study, Vazhayur, and describes technical and event-related activities, including workshops. These details should be treated as proposed information until confirmed by the organisers. A complete participant experience will depend on the final programme, published instructions, accessible facilities, coordination and safety arrangements—not on dates or a venue alone."
+        "text": "This is also a useful way to think about TECHNORA 4.0. The preliminary proposal identifies 11–12 January 2027 at SAFI Institute of Advanced Study, Vazhayur, and describes technical and event-related activities, including workshops. These details should be treated as proposed information until confirmed by the organisers. A complete participant experience will depend on the final programme, published instructions, accessible facilities, coordination and safety arrangements—not on dates or a venue alone."
       },
       {
         "type": "paragraph",
@@ -4288,7 +4288,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "According to the supplied event proposal, TECHNORA 4.0 is planned for 1213 January 2027 at SAFI Institute of Advanced Study, Vazhayur."
+        "text": "According to the supplied event proposal, TECHNORA 4.0 is planned for 11–12 January 2027 at SAFI Institute of Advanced Study, Vazhayur."
       },
       {
         "type": "paragraph",
@@ -4328,7 +4328,7 @@ export const ARTICLES: Article[] = [
   {
     "slug": "technora-4-0-dates-venue-location-kerala",
     "title": "Where and When Is TECHNORA 4.0? Dates, Venue and Location Guide",
-    "metaDescription": "Find the dates, venue and location of TECHNORA 4.0, taking place on 12–13 January 2027 at SAFI Institute, Vazhayur, Kerala.",
+    "metaDescription": "Find the dates, venue and location of TECHNORA 4.0, taking place on 11–12 January 2027 at SAFI Institute, Vazhayur, Kerala.",
     "keywords": [
       "Techfest in Kozhikode",
       "Techfest in Kerala 2027",
@@ -4339,7 +4339,7 @@ export const ARTICLES: Article[] = [
     ],
     "category": "Experiences",
     "tag": "Dates & Venue",
-    "featuredStat": "12–13 Jan 2027",
+    "featuredStat": "11–12 Jan 2027",
     "accentLabel": "Venue & Travel Guide",
     "order": 19,
     "readingMinutes": 4,
@@ -4351,7 +4351,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "One upcoming event in this region is TECHNORA 4.0, a student-focused technology festival organised by SAFI Institute of Advanced Study (Autonomous), Vazhayur. The event is planned for 12 and 13 January 2027, bringing together technical competitions, interactive activities and proposed technology workshops over two days."
+        "text": "One upcoming event in this region is TECHNORA 4.0, a student-focused technology festival organised by SAFI Institute of Advanced Study (Autonomous), Vazhayur. The event is planned for 11 and 12 January 2027, bringing together technical competitions, interactive activities and proposed technology workshops over two days."
       },
       {
         "type": "paragraph",
@@ -4364,7 +4364,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "TECHNORA 4.0 is scheduled in the current event proposal for 12–13 January 2027."
+        "text": "TECHNORA 4.0 is scheduled in the current event proposal for 11–12 January 2027."
       },
       {
         "type": "paragraph",
@@ -4379,7 +4379,7 @@ export const ARTICLES: Article[] = [
         "items": [
           {
             "lead": "Event date:",
-            "body": "12–13 January 2027"
+            "body": "11–12 January 2027"
           },
           {
             "lead": "Event:",
@@ -4509,7 +4509,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "TECHNORA 4.0 is planned for 12–13 January 2027 at SAFI Institute of Advanced Study (Autonomous), Vazhayur, Malappuram, Kerala. Visit the official TECHNORA 4.0 website (technorafest.com) to explore event announcements and updates as final arrangements are confirmed with the organising committee."
+        "text": "TECHNORA 4.0 is planned for 11–12 January 2027 at SAFI Institute of Advanced Study (Autonomous), Vazhayur, Malappuram, Kerala. Visit the official TECHNORA 4.0 website (technorafest.com) to explore event announcements and updates as final arrangements are confirmed with the organising committee."
       }
     ]
   },
@@ -4892,7 +4892,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Among the upcoming student technology festivals in Kerala is TECHNORA 4.0, organised by SAFI Institute of Advanced Study (Autonomous), Vazhayur, Malappuram. Planned for 12–13 January 2027, TECHNORA 4.0 is designed around technical competitions, interactive activities and proposed applied technology workshops."
+        "text": "Among the upcoming student technology festivals in Kerala is TECHNORA 4.0, organised by SAFI Institute of Advanced Study (Autonomous), Vazhayur, Malappuram. Planned for 11–12 January 2027, TECHNORA 4.0 is designed around technical competitions, interactive activities and proposed applied technology workshops."
       },
       {
         "type": "bullets",
@@ -4921,7 +4921,7 @@ export const ARTICLES: Article[] = [
   {
     "slug": "what-is-technora-4-0-student-techfest-kerala",
     "title": "What Is TECHNORA 4.0? Exploring a Student Technology Festival in Kerala",
-    "metaDescription": "Discover TECHNORA 4.0, a two-day student technology festival at SAFI Institute of Advanced Study, Vazhayur, on 12–13 January 2027.",
+    "metaDescription": "Discover TECHNORA 4.0, a two-day student technology festival at SAFI Institute of Advanced Study, Vazhayur, on 11–12 January 2027.",
     "keywords": [
       "TECHNORA 4.0",
       "Techfest in Kerala",
@@ -4933,7 +4933,7 @@ export const ARTICLES: Article[] = [
     ],
     "category": "Legacy & Leadership",
     "tag": "TECHNORA 4.0",
-    "featuredStat": "12–13 Jan 2027",
+    "featuredStat": "11–12 Jan 2027",
     "accentLabel": "Festival Overview",
     "order": 22,
     "readingMinutes": 5,
@@ -4945,7 +4945,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "TECHNORA 4.0 is a student-focused technology festival organised by SAFI Institute of Advanced Study (Autonomous), Vazhayur, Kerala. Planned for 12–13 January 2027, the two-day festival aims to bring students together through technical competitions, interactive challenges and proposed technology workshops."
+        "text": "TECHNORA 4.0 is a student-focused technology festival organised by SAFI Institute of Advanced Study (Autonomous), Vazhayur, Kerala. Planned for 11–12 January 2027, the two-day festival aims to bring students together through technical competitions, interactive challenges and proposed technology workshops."
       },
       {
         "type": "heading",
@@ -5061,7 +5061,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "SAFI Institute of Advanced Study (Autonomous) is situated at Rasiya Nagar, Vazhayur East, near Ramanattukara, in Malappuram district, Kerala. Planned for 12 and 13 January 2027 at the SAFI campus, TECHNORA 4.0 aims to create opportunities for students searching for a technology festival in Kerala or a college techfest in Kozhikode to connect and compete."
+        "text": "SAFI Institute of Advanced Study (Autonomous) is situated at Rasiya Nagar, Vazhayur East, near Ramanattukara, in Malappuram district, Kerala. Planned for 11 and 12 January 2027 at the SAFI campus, TECHNORA 4.0 aims to create opportunities for students searching for a technology festival in Kerala or a college techfest in Kozhikode to connect and compete."
       },
       {
         "type": "heading",
@@ -5165,7 +5165,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Every edition of a student festival provides valuable insights for making the next chapter stronger. Reflecting on TECHNORA 3.0 highlights several practical takeaways as the team prepares for TECHNORA 4.0 (scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study, Vazhayur):"
+        "text": "Every edition of a student festival provides valuable insights for making the next chapter stronger. Reflecting on TECHNORA 3.0 highlights several practical takeaways as the team prepares for TECHNORA 4.0 (scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study, Vazhayur):"
       },
       {
         "type": "bullets",
@@ -5319,7 +5319,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "As preparations build toward TECHNORA 4.0—scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur—the digital lessons from TECHNORA 3.0 offer a clear roadmap. Combining consistent short-form video storytelling with accurate analytics tracking, verified event updates, and strong visual identity can help the next edition connect with students both on campus and online."
+        "text": "As preparations build toward TECHNORA 4.0—scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur—the digital lessons from TECHNORA 3.0 offer a clear roadmap. Combining consistent short-form video storytelling with accurate analytics tracking, verified event updates, and strong visual identity can help the next edition connect with students both on campus and online."
       },
       {
         "type": "paragraph",
@@ -5451,7 +5451,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "For students looking to experience this collaborative energy firsthand, TECHNORA 4.0 brings practical innovation directly to campus. Scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur, TECHNORA 4.0 frames its hackathon as a"
+        "text": "For students looking to experience this collaborative energy firsthand, TECHNORA 4.0 brings practical innovation directly to campus. Scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur, TECHNORA 4.0 frames its hackathon as a"
       },
       {
         "type": "paragraph",
@@ -5562,7 +5562,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur, TECHNORA 4.0 brings these three proposed workshop themes together under one festival programme. By pairing frontier computing (Quantum Computing), applied digital strategy (AI-Integrated Digital Marketing), and practical financial awareness (Stock Market & Trading), the proposed sessions encourage students to look beyond narrow academic silos and explore how technology intersects with business and everyday decision-making."
+        "text": "Scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur, TECHNORA 4.0 brings these three proposed workshop themes together under one festival programme. By pairing frontier computing (Quantum Computing), applied digital strategy (AI-Integrated Digital Marketing), and practical financial awareness (Stock Market & Trading), the proposed sessions encourage students to look beyond narrow academic silos and explore how technology intersects with business and everyday decision-making."
       },
       {
         "type": "paragraph",
@@ -5704,7 +5704,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Putting web development skills to the test under real-world constraints is one of the best ways for students to accelerate their learning. At TECHNORA 4.0—scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur—the festival programme features a Web Development event structured as a hands-on build challenge."
+        "text": "Putting web development skills to the test under real-world constraints is one of the best ways for students to accelerate their learning. At TECHNORA 4.0—scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur—the festival programme features a Web Development event structured as a hands-on build challenge."
       },
       {
         "type": "paragraph",
@@ -5845,7 +5845,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Events like TECHNORA 4.0 give students an ideal platform to put these research and communication skills into practice. Scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur, TECHNORA 4.0 includes a Paper Presentation event as part of its broader festival programme alongside hands-on workshops and technical activities."
+        "text": "Events like TECHNORA 4.0 give students an ideal platform to put these research and communication skills into practice. Scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur, TECHNORA 4.0 includes a Paper Presentation event as part of its broader festival programme alongside hands-on workshops and technical activities."
       },
       {
         "type": "paragraph",
@@ -5974,7 +5974,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Students eager to experience this blend of logic, strategy, and teamwork can look forward to TECHNORA 4.0, scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur. Alongside its workshops and technical competitions, the TECHNORA 4.0 programme includes both an Escape Room and a Treasure Hunt designed to bring interactive, team-based problem-solving to life on campus."
+        "text": "Students eager to experience this blend of logic, strategy, and teamwork can look forward to TECHNORA 4.0, scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur. Alongside its workshops and technical competitions, the TECHNORA 4.0 programme includes both an Escape Room and a Treasure Hunt designed to bring interactive, team-based problem-solving to life on campus."
       },
       {
         "type": "paragraph",
@@ -6111,7 +6111,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "This collaborative leadership model sits at the center of TECHNORA 4.0, scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur. As outlined in the TECHNORA 4.0 proposal, the festival brings two departments together to work side by side, powered by structured committee and task coordination across planning, technical execution, workshops, and events."
+        "text": "This collaborative leadership model sits at the center of TECHNORA 4.0, scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur. As outlined in the TECHNORA 4.0 proposal, the festival brings two departments together to work side by side, powered by structured committee and task coordination across planning, technical execution, workshops, and events."
       },
       {
         "type": "paragraph",
@@ -6257,7 +6257,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "As artificial intelligence becomes part of every academic and professional field, understanding both its capabilities and its responsible use is vital for students. At TECHNORA 4.0—scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur—workshops and technical discussions encourage students to explore modern technology practically and thoughtfully."
+        "text": "As artificial intelligence becomes part of every academic and professional field, understanding both its capabilities and its responsible use is vital for students. At TECHNORA 4.0—scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur—workshops and technical discussions encourage students to explore modern technology practically and thoughtfully."
       },
       {
         "type": "paragraph",
@@ -6390,7 +6390,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Students interested in seeing how modern AI workflows apply to real-world branding and outreach can look toward TECHNORA 4.0, scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur. The TECHNORA 4.0 proposal includes an AI-Integrated Digital Marketing workshop among its proposed sessions, introducing participants to how artificial intelligence supports campaign ideation, analytics, and modern digital strategy."
+        "text": "Students interested in seeing how modern AI workflows apply to real-world branding and outreach can look toward TECHNORA 4.0, scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur. The TECHNORA 4.0 proposal includes an AI-Integrated Digital Marketing workshop among its proposed sessions, introducing participants to how artificial intelligence supports campaign ideation, analytics, and modern digital strategy."
       },
       {
         "type": "paragraph",
@@ -6528,7 +6528,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Practical digital literacy goes hand in hand with technical curiosity. At TECHNORA 4.0—scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur—students come together to build, collaborate, and explore modern computing responsibly."
+        "text": "Practical digital literacy goes hand in hand with technical curiosity. At TECHNORA 4.0—scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur—students come together to build, collaborate, and explore modern computing responsibly."
       },
       {
         "type": "paragraph",
@@ -6632,7 +6632,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Campus innovation events give students a low-risk environment to practice prototyping, pitching, and gathering real feedback. At TECHNORA 4.0—scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur—hackathons, workshops, and collaborative challenges invite students to turn classroom ideas into working demonstrations alongside peers and mentors."
+        "text": "Campus innovation events give students a low-risk environment to practice prototyping, pitching, and gathering real feedback. At TECHNORA 4.0—scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur—hackathons, workshops, and collaborative challenges invite students to turn classroom ideas into working demonstrations alongside peers and mentors."
       },
       {
         "type": "paragraph",
@@ -6743,7 +6743,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Campus festivals often include interactive gaming spaces alongside technical workshops and competitions to bring students together in an energetic, social environment. According to the TECHNORA 4.0 proposal, the festival programme—scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur—includes a Game Centre and tournaments as part of its event lineup."
+        "text": "Campus festivals often include interactive gaming spaces alongside technical workshops and competitions to bring students together in an energetic, social environment. According to the TECHNORA 4.0 proposal, the festival programme—scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur—includes a Game Centre and tournaments as part of its event lineup."
       },
       {
         "type": "paragraph",
@@ -6848,7 +6848,7 @@ export const ARTICLES: Article[] = [
           },
           {
             "lead": "Participate in regional hackathons and tech fests",
-            "body": "Events like TECHNORA 4.0—scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur—bring students together for hands-on workshops, technical competitions, and collaborative problem-solving."
+            "body": "Events like TECHNORA 4.0—scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur—bring students together for hands-on workshops, technical competitions, and collaborative problem-solving."
           },
           {
             "lead": "Engage with open developer meetups",
@@ -6952,7 +6952,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Events like TECHNORA 4.0—scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur—illustrate how campus-hosted festivals bring together workshops, collaborative challenges, and student-led organization. When students step onto a host campus to attend a workshop, compete in a team challenge, or present a paper, they meet peers from neighboring colleges, learn how other teams approach technical problems, and build connections that often lead to future project collaborations."
+        "text": "Events like TECHNORA 4.0—scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur—illustrate how campus-hosted festivals bring together workshops, collaborative challenges, and student-led organization. When students step onto a host campus to attend a workshop, compete in a team challenge, or present a paper, they meet peers from neighboring colleges, learn how other teams approach technical problems, and build connections that often lead to future project collaborations."
       },
       {
         "type": "heading",
@@ -7128,7 +7128,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "For students interested in getting an accessible introduction to this emerging field, the TECHNORA 4.0 proposal lists a Quantum Computing workshop as part of its festival programme, scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur. Designed as an introductory touchpoint alongside the fest's broader technical sessions, the proposed workshop offers students a chance to explore foundational quantum ideas and ask questions directly—serving as an inspiring starting point rather than a standalone guarantee of mastery."
+        "text": "For students interested in getting an accessible introduction to this emerging field, the TECHNORA 4.0 proposal lists a Quantum Computing workshop as part of its festival programme, scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur. Designed as an introductory touchpoint alongside the fest's broader technical sessions, the proposed workshop offers students a chance to explore foundational quantum ideas and ask questions directly—serving as an inspiring starting point rather than a standalone guarantee of mastery."
       },
       {
         "type": "paragraph",
@@ -7270,7 +7270,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Experiences like hackathons and build challenges show why human creativity and engineering judgment remain irreplaceable. At TECHNORA 4.0—scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur—students collaborate in teams to turn open-ended ideas into working prototypes under real-world constraints."
+        "text": "Experiences like hackathons and build challenges show why human creativity and engineering judgment remain irreplaceable. At TECHNORA 4.0—scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur—students collaborate in teams to turn open-ended ideas into working prototypes under real-world constraints."
       },
       {
         "type": "paragraph",
@@ -7395,7 +7395,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Campus festivals and technical workshops play an important role in turning curiosity about emerging tech into hands-on confidence. At TECHNORA 4.0—scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur—students can engage with workshops, technical competitions, and collaborative challenges that encourage practical exploration across modern computing domains."
+        "text": "Campus festivals and technical workshops play an important role in turning curiosity about emerging tech into hands-on confidence. At TECHNORA 4.0—scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur—students can engage with workshops, technical competitions, and collaborative challenges that encourage practical exploration across modern computing domains."
       },
       {
         "type": "paragraph",
@@ -7503,7 +7503,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "A prime example of a national-level student tech fest bringing these opportunities together is TECHNORA 4.0, hosted at SAFI Institute of Advanced Study in Vazhayur on 12–13 January 2027. As outlined in the TECHNORA 4.0 proposal, the two-day festival combines hands-on workshops, collaborative competitions, interactive experiences, and student-led showcases designed to welcome both beginners and experienced participants."
+        "text": "A prime example of a national-level student tech fest bringing these opportunities together is TECHNORA 4.0, hosted at SAFI Institute of Advanced Study in Vazhayur on 11–12 January 2027. As outlined in the TECHNORA 4.0 proposal, the two-day festival combines hands-on workshops, collaborative competitions, interactive experiences, and student-led showcases designed to welcome both beginners and experienced participants."
       },
       {
         "type": "paragraph",
@@ -7637,7 +7637,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "Collaborative challenges are one of the best ways to put logical thinking to the test. At TECHNORA 4.0—scheduled for 12–13 January 2027 at SAFI Institute of Advanced Study in Vazhayur—coding challenges, hackathons, and workshops invite students to break down real problems and build working solutions together."
+        "text": "Collaborative challenges are one of the best ways to put logical thinking to the test. At TECHNORA 4.0—scheduled for 11–12 January 2027 at SAFI Institute of Advanced Study in Vazhayur—coding challenges, hackathons, and workshops invite students to break down real problems and build working solutions together."
       },
       {
         "type": "paragraph",
