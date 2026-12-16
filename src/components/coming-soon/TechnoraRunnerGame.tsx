@@ -213,6 +213,69 @@ export function TechnoraRunnerGame() {
     needsNameSaveRef.current = needsNameSave;
   }, [needsNameSave]);
 
+  // Lock screen zoom & scroll on the game screen (blocks pinch-zoom, Ctrl+zoom, and active-play scroll)
+  useEffect(() => {
+    const preventPinch = (e: TouchEvent) => {
+      if (e.touches.length > 1) {
+        e.preventDefault();
+      }
+    };
+    const preventGesture = (e: Event) => {
+      e.preventDefault();
+    };
+    const preventWheelZoom = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+      }
+    };
+    const preventKeyZoom = (e: KeyboardEvent) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        (e.key === "+" || e.key === "-" || e.key === "=" || e.key === "0")
+      ) {
+        e.preventDefault();
+      }
+    };
+
+    document.addEventListener("touchmove", preventPinch, { passive: false });
+    document.addEventListener("gesturestart", preventGesture, { passive: false });
+    document.addEventListener("gesturechange", preventGesture, { passive: false });
+    document.addEventListener("gestureend", preventGesture, { passive: false });
+    window.addEventListener("wheel", preventWheelZoom, { passive: false });
+    window.addEventListener("keydown", preventKeyZoom);
+
+    return () => {
+      document.removeEventListener("touchmove", preventPinch);
+      document.removeEventListener("gesturestart", preventGesture);
+      document.removeEventListener("gesturechange", preventGesture);
+      document.removeEventListener("gestureend", preventGesture);
+      window.removeEventListener("wheel", preventWheelZoom);
+      window.removeEventListener("keydown", preventKeyZoom);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (status !== "playing") return;
+    const htmlEl = document.documentElement;
+    const bodyEl = document.body;
+    const prevHtmlOverflow = htmlEl.style.overflow;
+    const prevBodyOverflow = bodyEl.style.overflow;
+    const prevBodyTouchAction = bodyEl.style.touchAction;
+    const prevOverscroll = bodyEl.style.overscrollBehavior;
+
+    htmlEl.style.overflow = "hidden";
+    bodyEl.style.overflow = "hidden";
+    bodyEl.style.touchAction = "none";
+    bodyEl.style.overscrollBehavior = "none";
+
+    return () => {
+      htmlEl.style.overflow = prevHtmlOverflow;
+      bodyEl.style.overflow = prevBodyOverflow;
+      bodyEl.style.touchAction = prevBodyTouchAction;
+      bodyEl.style.overscrollBehavior = prevOverscroll;
+    };
+  }, [status]);
+
   useEffect(() => {
     window.dispatchEvent(
       new CustomEvent("technora-game-playing", { detail: status === "playing" })
@@ -1602,7 +1665,9 @@ export function TechnoraRunnerGame() {
 
         {/* Game Canvas */}
         <div
-          className="relative w-full overflow-hidden border border-[#5c388f]/50 bg-[#17003a] select-none touch-manipulation cursor-pointer"
+          className={`relative w-full overflow-hidden border border-[#5c388f]/50 bg-[#17003a] select-none cursor-pointer ${
+            status === "playing" ? "touch-none" : "touch-manipulation"
+          }`}
           onPointerDown={(e) => {
             if (statusRef.current !== "idle") return;
             if (showBoard) return;

@@ -1,5 +1,12 @@
 import React from "react";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+};
 import Image from "next/image";
 import { TechnoraPixelMark } from "@/components/TechnoraLogo";
 import { TechnoraRunnerGame } from "@/components/coming-soon/TechnoraRunnerGame";
