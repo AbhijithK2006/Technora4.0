@@ -1,19 +1,7 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { Plus_Jakarta_Sans, Space_Grotesk, Pixelify_Sans } from "next/font/google";
+import { Pixelify_Sans } from "next/font/google";
 import "./globals.css";
-
-const bodyFont = Plus_Jakarta_Sans({
-  variable: "--font-body",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const displayFont = Space_Grotesk({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-});
 
 const pixelFont = Pixelify_Sans({
   variable: "--font-pixel-fallback",
@@ -102,7 +90,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${bodyFont.variable} ${displayFont.variable} ${pixelFont.variable} h-full antialiased`}
+      className={`${pixelFont.variable} h-full antialiased`}
     >
       <head>
         <meta name="msvalidate.01" content="F65C5F1D0D97323EA60EDB2B9E084E84" />
