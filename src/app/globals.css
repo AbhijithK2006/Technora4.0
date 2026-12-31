@@ -7,7 +7,7 @@
   --technora-white: #ffffff;
   --technora-lime: #cbf838;
   --font-pixel: "Error State Rounded", var(--font-pixel-fallback), monospace;
-  --font-secondary: "Menlo-Bold", "Menlo", ui-monospace, SFMono-Regular, Monaco, Consolas, monospace;
+  --font-secondary: var(--font-google-sans), "Google Sans", sans-serif;
 }
 
 @theme inline {
@@ -227,7 +227,7 @@ body {
 }
 
 .animate-glitch-blink {
-  animation: technora-glitch-blink 0.65s steps(2, end) forwards;
+  animation: technora-glitch-blink 0.95s steps(2, end) forwards;
 }
 
 @keyframes technora-scan-flicker {
@@ -253,4 +253,49 @@ body {
 
 .animate-scan-flicker {
   animation: technora-scan-flicker 3.6s infinite;
+}
+
+@keyframes technora-marquee-ltr {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
+@keyframes technora-marquee-rtl {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee-ltr {
+  animation: technora-marquee-ltr 16s linear infinite;
+}
+
+.animate-marquee-rtl {
+  animation: technora-marquee-rtl 16s linear infinite;
+}
+
+@keyframes technora-float-zone {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(-4deg) scale(1);
+  }
+  33% {
+    transform: translate3d(14px, -16px, 0) rotate(5deg) scale(1.06);
+  }
+  66% {
+    transform: translate3d(-12px, 12px, 0) rotate(-5deg) scale(0.96);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-4deg) scale(1);
+  }
+}
+
+.animate-float-zone {
+  animation: technora-float-zone 8s ease-in-out infinite;
 }

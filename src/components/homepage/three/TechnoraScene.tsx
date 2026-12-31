@@ -10,6 +10,7 @@ interface TechnoraSceneProps {
   scrollProgressRef: React.MutableRefObject<number>;
   historyIndexRef: React.MutableRefObject<number>;
   reducedMotion: boolean;
+  paused?: boolean;
 }
 
 const _desiredPos = new THREE.Vector3();
@@ -21,14 +22,190 @@ export function TechnoraScene({
   scrollProgressRef,
   historyIndexRef,
   reducedMotion,
+  paused = false,
 }: TechnoraSceneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const backdropCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [contextLost, setContextLost] = useState(false);
   const reducedMotionRef = useRef(reducedMotion);
+  const pausedRef = useRef(paused);
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
 
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
   }, [reducedMotion]);
+
+  // Subtle Space Particles & Shooting Stars Behind the 3D UFO
+  useEffect(() => {
+    const canvas = backdropCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+
+    const palette = ['#ffffff', '#f4f7ff', '#dbeafe', '#fff4e0', '#cbf838'];
+
+    type Particle = {
+      x: number;
+      y: number;
+      size: number;
+      baseAlpha: number;
+      phase: number;
+      speed: number;
+      driftX: number;
+      driftY: number;
+      color: string;
+    };
+
+    type ShootingStar = {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      length: number;
+      life: number;
+      maxLife: number;
+    };
+
+    let particles: Particle[] = [];
+    const meteors: ShootingStar[] = [];
+
+    const seedParticles = () => {
+      const count = Math.min(110, Math.max(55, Math.floor((width * height) / 18000)));
+      particles = Array.from({ length: count }, (_, idx) => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        size: idx % 7 === 0 ? 2 : 1.15,
+        baseAlpha: 0.25 + Math.random() * 0.5,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.7 + Math.random() * 1.4,
+        driftX: (Math.random() - 0.5) * 4,
+        driftY: (Math.random() - 0.5) * 3,
+        color: idx % 13 === 0 ? palette[4] : palette[idx % 4],
+      }));
+    };
+
+    const resize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      seedParticles();
+    };
+
+    resize();
+    window.addEventListener('resize', resize);
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    let nextMeteorIn = 1.1;
+
+    const spawnMeteor = () => {
+      const fromRight = Math.random() > 0.35;
+      const startX = fromRight
+        ? width * (0.35 + Math.random() * 0.65)
+        : width * (0.05 + Math.random() * 0.45);
+      const startY = Math.random() * height * 0.42;
+      const speed = 520 + Math.random() * 320;
+      const angle = fromRight
+        ? Math.PI * (0.74 + Math.random() * 0.12)
+        : Math.PI * (0.14 + Math.random() * 0.12);
+      meteors.push({
+        x: startX,
+        y: startY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        length: 85 + Math.random() * 75,
+        life: 0,
+        maxLife: 0.7 + Math.random() * 0.4,
+      });
+    };
+
+    const render = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const t = now * 0.001;
+
+      ctx.clearRect(0, 0, width, height);
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        if (!reducedMotionRef.current) {
+          p.x = (p.x + p.driftX * dt + width) % width;
+          p.y = (p.y + p.driftY * dt + height) % height;
+        }
+        const twinkle = reducedMotionRef.current
+          ? 1
+          : 0.62 + 0.38 * Math.sin(t * p.speed + p.phase);
+        ctx.globalAlpha = p.baseAlpha * twinkle;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      }
+
+      if (!reducedMotionRef.current) {
+        nextMeteorIn -= dt;
+        if (nextMeteorIn <= 0 && meteors.length < 2) {
+          spawnMeteor();
+          nextMeteorIn = 1.6 + Math.random() * 2.4;
+        }
+
+        for (let i = meteors.length - 1; i >= 0; i--) {
+          const m = meteors[i];
+          m.life += dt;
+          m.x += m.vx * dt;
+          m.y += m.vy * dt;
+
+          const progress = m.life / m.maxLife;
+          if (progress >= 1) {
+            meteors.splice(i, 1);
+            continue;
+          }
+
+          const fade = Math.sin(progress * Math.PI);
+          const mag = Math.hypot(m.vx, m.vy) || 1;
+          const tailX = m.x - (m.vx / mag) * m.length;
+          const tailY = m.y - (m.vy / mag) * m.length;
+
+          const grad = ctx.createLinearGradient(tailX, tailY, m.x, m.y);
+          grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+          grad.addColorStop(0.65, `rgba(203, 248, 56, ${0.32 * fade})`);
+          grad.addColorStop(1, `rgba(255, 255, 255, ${0.95 * fade})`);
+
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 1.8;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(tailX, tailY);
+          ctx.lineTo(m.x, m.y);
+          ctx.stroke();
+
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * fade})`;
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.globalAlpha = 1;
+      rafId = requestAnimationFrame(render);
+    };
+
+    rafId = requestAnimationFrame(render);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+    };
+  }, []);
 
   useEffect(() => {
     const mount = containerRef.current;
@@ -146,8 +323,8 @@ export function TechnoraScene({
         new THREE.Vector3(0, 1.2, 37),
         new THREE.Vector3(0, 2.4, 12),
         new THREE.Vector3(0, 7.6, -7.5),
-        new THREE.Vector3(0, 13.9, -17.5),
-        new THREE.Vector3(0, 14.0, -18.2),
+        new THREE.Vector3(0, 14.0, -20.7),
+        new THREE.Vector3(0, 14.0, -20.7),
       ],
       false,
       'catmullrom',
@@ -158,8 +335,8 @@ export function TechnoraScene({
       [
         new THREE.Vector3(0, 9.2, -18),
         new THREE.Vector3(0, 11.4, -18),
-        new THREE.Vector3(0, 13.8, -21),
-        new THREE.Vector3(0, 13.9, -24),
+        new THREE.Vector3(0, 13.95, -24),
+        new THREE.Vector3(0, 13.95, -26),
       ],
       false,
       'catmullrom',
@@ -218,13 +395,23 @@ export function TechnoraScene({
     };
     const onDeviceOrientation = (e: DeviceOrientationEvent) => {
       if (typeof e.gamma === 'number' && typeof e.beta === 'number') {
-        gyroX = THREE.MathUtils.clamp(e.gamma / 30, -1.2, 1.2);
-        gyroY = THREE.MathUtils.clamp((e.beta - 45) / 30, -1.2, 1.2);
+        gyroX = THREE.MathUtils.clamp(e.gamma / 18, -1.8, 1.8);
+        gyroY = THREE.MathUtils.clamp((e.beta - 42) / 18, -1.8, 1.8);
       }
+    };
+    const requestIosGyro = () => {
+      const devOrient = DeviceOrientationEvent as unknown as {
+        requestPermission?: () => Promise<string>;
+      };
+      if (typeof devOrient?.requestPermission === 'function') {
+        devOrient.requestPermission().catch(() => {});
+      }
+      window.removeEventListener('touchstart', requestIosGyro);
     };
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('click', onWindowClick);
     window.addEventListener('deviceorientation', onDeviceOrientation, { passive: true });
+    window.addEventListener('touchstart', requestIosGyro, { passive: true, once: true });
 
     const onResize = () => {
       if (!mount) return;
@@ -265,6 +452,11 @@ export function TechnoraScene({
 
     function tick() {
       if (disposed) return;
+      if (pausedRef.current) {
+        clock.getDelta();
+        frameId = window.setTimeout(tick, 120);
+        return;
+      }
       const delta = Math.min(clock.getDelta(), 0.1);
       const elapsed = reducedMotionRef.current ? 0 : clock.getElapsedTime();
 
@@ -273,43 +465,62 @@ export function TechnoraScene({
         ? targetScroll
         : THREE.MathUtils.damp(smoothedScroll, targetScroll, 5.5, delta);
 
-      const targetTiltX = THREE.MathUtils.clamp(pointerX + gyroX, -1.4, 1.4);
-      const targetTiltY = THREE.MathUtils.clamp(pointerY + gyroY, -1.4, 1.4);
-      smoothPointerX = THREE.MathUtils.damp(smoothPointerX, targetTiltX, 4.5, delta);
-      smoothPointerY = THREE.MathUtils.damp(smoothPointerY, targetTiltY, 4.5, delta);
+      const targetTiltX = THREE.MathUtils.clamp(pointerX + gyroX, -1.8, 1.8);
+      const targetTiltY = THREE.MathUtils.clamp(pointerY + gyroY, -1.8, 1.8);
+      smoothPointerX = THREE.MathUtils.damp(smoothPointerX, targetTiltX, 5.5, delta);
+      smoothPointerY = THREE.MathUtils.damp(smoothPointerY, targetTiltY, 5.5, delta);
+
+      const isPortrait = camera.aspect < 1;
+      // On mobile, map the full Hero scroll (0..1) cleanly up the stairs into the UFO entry (0..0.66)
+      const effectiveScroll = isPortrait ? smoothedScroll * 0.66 : smoothedScroll;
 
       // Update camera spline & pronounced 3D gyroscope parallax
-      cameraPath.getPointAt(smoothedScroll, _desiredPos);
-      lookPath.getPointAt(smoothedScroll, _desiredLook);
+      cameraPath.getPointAt(effectiveScroll, _desiredPos);
+      lookPath.getPointAt(effectiveScroll, _desiredLook);
 
-      const outsideUfoFactor = 1 - THREE.MathUtils.smoothstep(smoothedScroll, 0.24, 0.38);
+      const outsideUfoFactor = 1 - THREE.MathUtils.smoothstep(effectiveScroll, 0.24, 0.38);
       const parallaxScale = reducedMotionRef.current ? 0 : outsideUfoFactor;
       const portraitPullback =
-        camera.aspect < 1
+        isPortrait
           ? (1 - camera.aspect) *
             32 *
-            (1 - THREE.MathUtils.smoothstep(smoothedScroll, 0.0, 0.55))
+            (1 - THREE.MathUtils.smoothstep(effectiveScroll, 0.0, 0.55))
           : 0;
-      _desiredPos.x += smoothPointerX * 3.2 * parallaxScale;
-      _desiredPos.y -= smoothPointerY * 1.9 * parallaxScale;
-      _desiredPos.z += portraitPullback;
-      _desiredLook.x += smoothPointerX * 1.35 * parallaxScale;
-      _desiredLook.y -= smoothPointerY * 0.65 * parallaxScale;
+      const insideUfoPortrait = 0;
+      const insideUfoDesktop =
+        !isPortrait
+          ? THREE.MathUtils.smoothstep(effectiveScroll, 0.55, 0.72)
+          : 0;
+      const outsidePortrait = isPortrait ? 1 - THREE.MathUtils.smoothstep(effectiveScroll, 0.0, 0.45) : 0;
+      _desiredPos.x += smoothPointerX * 5.2 * parallaxScale;
+      _desiredPos.y -= smoothPointerY * 3.1 * parallaxScale + insideUfoPortrait * 0.25 - outsidePortrait * 0.6;
+      _desiredPos.z += portraitPullback + insideUfoPortrait * 2.7;
+      _desiredLook.x += smoothPointerX * 2.1 * parallaxScale;
+      _desiredLook.y -= smoothPointerY * 1.1 * parallaxScale + insideUfoPortrait * 0.15 - outsidePortrait * 2.0;
+
+      if (insideUfoDesktop > 0) {
+        _desiredPos.x = THREE.MathUtils.lerp(_desiredPos.x, 0, insideUfoDesktop);
+        _desiredPos.y = THREE.MathUtils.lerp(_desiredPos.y, 13.88, insideUfoDesktop);
+        _desiredPos.z = THREE.MathUtils.lerp(_desiredPos.z, -15.4, insideUfoDesktop);
+        _desiredLook.x = THREE.MathUtils.lerp(_desiredLook.x, 0, insideUfoDesktop);
+        _desiredLook.y = THREE.MathUtils.lerp(_desiredLook.y, 13.88, insideUfoDesktop);
+        _desiredLook.z = THREE.MathUtils.lerp(_desiredLook.z, -23.6, insideUfoDesktop);
+      }
 
       _smoothedPos.lerp(_desiredPos, reducedMotionRef.current ? 1 : 1 - Math.exp(-9 * delta));
       _smoothedLook.lerp(_desiredLook, reducedMotionRef.current ? 1 : 1 - Math.exp(-9 * delta));
 
       camera.position.copy(_smoothedPos);
       camera.lookAt(_smoothedLook);
-      camera.rotation.z += -smoothPointerX * 0.045 * parallaxScale;
+      camera.rotation.z += -smoothPointerX * 0.08 * parallaxScale;
 
       // Subtle warp FOV widening during beam entry & zoom-in inside UFO circle (0.36..0.56)
       const beamWarp = Math.sin(
-        THREE.MathUtils.clamp((smoothedScroll - 0.14) / 0.26, 0, 1) * Math.PI
+        THREE.MathUtils.clamp((effectiveScroll - 0.14) / 0.26, 0, 1) * Math.PI
       );
-      const circleZoom = THREE.MathUtils.smoothstep(smoothedScroll, 0.5, 0.72);
+      const circleZoom = THREE.MathUtils.smoothstep(effectiveScroll, 0.5, 0.72);
       const mobileFovBoost =
-        camera.aspect < 1
+        isPortrait
           ? THREE.MathUtils.clamp((1 - camera.aspect) * 44, 0, 26)
           : 0;
       const desiredFov = 54 + beamWarp * 9 - circleZoom * 10 + mobileFovBoost;
@@ -318,7 +529,7 @@ export function TechnoraScene({
         camera.updateProjectionMatrix();
       }
 
-      world.update(elapsed, smoothedScroll, historyIndexRef.current);
+      world.update(elapsed, effectiveScroll, historyIndexRef.current, isPortrait);
       renderer.render(scene, camera);
 
       if (isSoftwareGl) {
@@ -337,6 +548,7 @@ export function TechnoraScene({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('click', onWindowClick);
       window.removeEventListener('deviceorientation', onDeviceOrientation);
+      window.removeEventListener('touchstart', requestIosGyro);
       document.body.style.cursor = '';
       window.removeEventListener('resize', onResize);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
@@ -354,7 +566,7 @@ export function TechnoraScene({
 
   return (
     <div
-      className="fixed inset-0 z-0 pointer-events-none select-none"
+      className="fixed inset-x-0 top-0 h-[100lvh] z-0 pointer-events-none select-none"
       style={{
         backgroundColor: '#04000d',
         backgroundImage: [
@@ -365,7 +577,12 @@ export function TechnoraScene({
         ].join(', '),
       }}
     >
-      <div ref={containerRef} className="w-full h-full" aria-hidden="true" />
+      <canvas
+        ref={backdropCanvasRef}
+        className="absolute inset-0 w-full h-full pointer-events-none"
+        aria-hidden="true"
+      />
+      <div ref={containerRef} className="relative w-full h-full" aria-hidden="true" />
       {contextLost && (
         <div
           className="absolute inset-0 technora-grid-bg flex items-center justify-center"

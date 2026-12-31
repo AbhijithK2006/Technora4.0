@@ -6,6 +6,7 @@ import { TechnoraRunnerGame } from "@/components/coming-soon/TechnoraRunnerGame"
 import { TechnoraScene } from "./three/TechnoraScene";
 import { SpaceHud, TECHNORA_SECTIONS } from "./SpaceHud";
 import { HomeSections } from "./HomeSections";
+import { SpaceLoader } from "./SpaceLoader";
 
 export function HomepageView() {
   const scrollProgressRef = useRef(0);
@@ -13,6 +14,7 @@ export function HomepageView() {
   const [activeSection, setActiveSection] = useState(0);
   const [inNormalSite, setInNormalSite] = useState(false);
   const [planetChapter, setPlanetChapter] = useState(0);
+  const [eventsUnlocked, setEventsUnlocked] = useState(false);
   const [glitchFlash, setGlitchFlash] = useState(false);
   const prevInNormalSiteRef = useRef(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -68,7 +70,33 @@ export function HomepageView() {
 
   useEffect(() => {
     let raf = 0;
+    let scrollAnimRaf = 0;
     let glitchTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const smoothGlideTo = (targetY: number, durationMs = 850) => {
+      if (scrollAnimRaf) cancelAnimationFrame(scrollAnimRaf);
+      if (reducedMotion) {
+        window.scrollTo(0, targetY);
+        return;
+      }
+      const startY = window.scrollY;
+      const diff = targetY - startY;
+      if (Math.abs(diff) <= 2) return;
+      const startTime = performance.now();
+      const step = (now: number) => {
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / durationMs);
+        const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        window.scrollTo(0, startY + diff * eased);
+        if (t < 1) {
+          scrollAnimRaf = requestAnimationFrame(step);
+        } else {
+          scrollAnimRaf = 0;
+        }
+      };
+      scrollAnimRaf = requestAnimationFrame(step);
+    };
+
     const syncScroll = () => {
       raf = 0;
       const normalSiteEl = document.getElementById("normal-site-start");
@@ -80,15 +108,22 @@ export function HomepageView() {
       scrollProgressRef.current = progress;
       setScrollProgress(progress);
 
+      const isMobile = window.innerWidth < 640;
       const enteredNormalSite = normalSiteEl
-        ? window.scrollY >= normalSiteEl.offsetTop - 12
+        ? window.scrollY >= normalSiteEl.offsetTop - 24 ||
+          (!isMobile && progress >= 0.8)
         : false;
       setInNormalSite(enteredNormalSite);
 
-      if (enteredNormalSite && !prevInNormalSiteRef.current && !reducedMotion) {
-        setGlitchFlash(true);
-        if (glitchTimer) clearTimeout(glitchTimer);
-        glitchTimer = setTimeout(() => setGlitchFlash(false), 680);
+      if (enteredNormalSite && !prevInNormalSiteRef.current) {
+        if (!isMobile && normalSiteEl && Math.abs(window.scrollY - normalSiteEl.offsetTop) > 3) {
+          smoothGlideTo(normalSiteEl.offsetTop, 850);
+        }
+        if (!reducedMotion) {
+          setGlitchFlash(true);
+          if (glitchTimer) clearTimeout(glitchTimer);
+          glitchTimer = setTimeout(() => setGlitchFlash(false), 950);
+        }
       }
       prevInNormalSiteRef.current = enteredNormalSite;
 
@@ -114,6 +149,7 @@ export function HomepageView() {
     window.addEventListener("resize", onScroll, { passive: true });
     return () => {
       if (raf) cancelAnimationFrame(raf);
+      if (scrollAnimRaf) cancelAnimationFrame(scrollAnimRaf);
       if (glitchTimer) clearTimeout(glitchTimer);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
@@ -126,6 +162,27 @@ export function HomepageView() {
         window.scrollTo({
           top: 0,
           behavior: reducedMotion ? "auto" : "smooth",
+        });
+        return;
+      }
+      if (id === "events") {
+        const normalSiteEl = document.getElementById("normal-site-start");
+        if (normalSiteEl) {
+          window.scrollTo({
+            top: normalSiteEl.offsetTop,
+            behavior: reducedMotion ? "auto" : "smooth",
+          });
+          return;
+        }
+      }
+      if (id === "sponsorship" || id === "contact") {
+        setEventsUnlocked(true);
+        requestAnimationFrame(() => {
+          const targetEl = document.getElementById(id);
+          targetEl?.scrollIntoView({
+            behavior: reducedMotion ? "auto" : "smooth",
+            block: "start",
+          });
         });
         return;
       }
@@ -142,6 +199,7 @@ export function HomepageView() {
 
   return (
     <div className="relative min-h-screen bg-[#04000d] text-white">
+      <SpaceLoader />
       <div
         className={
           isGameOpen
@@ -149,11 +207,18 @@ export function HomepageView() {
             : "transition-all duration-200"
         }
       >
-        <TechnoraScene
-          scrollProgressRef={scrollProgressRef}
-          historyIndexRef={historyIndexRef}
-          reducedMotion={reducedMotion}
-        />
+        <div
+          className={`transition-opacity duration-500 ${
+            inNormalSite ? "opacity-0 pointer-events-none" : "opacity-100"
+          }`}
+        >
+          <TechnoraScene
+            scrollProgressRef={scrollProgressRef}
+            historyIndexRef={historyIndexRef}
+            reducedMotion={reducedMotion}
+            paused={inNormalSite}
+          />
+        </div>
         <SpaceHud
           activeSection={activeSection}
           scrollProgress={scrollProgress}
@@ -166,9 +231,11 @@ export function HomepageView() {
           scrollProgress={scrollProgress}
           inNormalSite={inNormalSite}
           historyIndex={historyIndex}
+          eventsUnlocked={eventsUnlocked}
           onHistoryChange={setHistoryIndex}
           onPlanetChapterChange={setPlanetChapter}
           onNavigate={handleNavigate}
+          onOpenGame={() => setIsGameOpen(true)}
         />
       </div>
 

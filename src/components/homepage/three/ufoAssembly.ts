@@ -20,7 +20,12 @@ export interface UfoSceneRig {
   starfield: THREE.InstancedMesh;
   asteroids: THREE.InstancedMesh;
   isInstagramHovered: (raycaster: THREE.Raycaster) => boolean;
-  update: (elapsed: number, scrollProgress: number, historyIndex?: number) => void;
+  update: (
+    elapsed: number,
+    scrollProgress: number,
+    historyIndex?: number,
+    isMobileView?: boolean
+  ) => void;
   dispose: () => void;
 }
 
@@ -1151,37 +1156,56 @@ export function buildTechnoraSpaceWorld(
   const update = (
     elapsed: number,
     scrollProgress: number,
-    historyIndex = 0
+    historyIndex = 0,
+    isMobileView = false
   ) => {
     activeHistoryIndex = historyIndex;
     activeScrollProgress = scrollProgress;
-    // Gentle UFO mothership hover, pixelated #5c388f hull blinking & History carousel
-    ufoGroup.position.y = 14 + Math.sin(elapsed * 0.85) * 0.38;
+    const insideChamber = THREE.MathUtils.smoothstep(scrollProgress, 0.52, 0.72);
+    // Gentle UFO mothership hover (settles completely static inside the chamber), hull blinking & History carousel
+    ufoGroup.position.y = 14 + Math.sin(elapsed * 0.85) * 0.38 * (1 - insideChamber);
     saucerMesh.rotation.y = elapsed * 0.08;
     const blinkPhase = Math.floor(elapsed * 5) % 4;
     hullPrimaryMat.emissiveIntensity =
       blinkPhase === 0 ? 2.2 : blinkPhase === 1 ? 0.35 : blinkPhase === 2 ? 1.8 : 0.25;
+    // Keep mobile blue grid well short (1x); expand only on laptop/desktop once inside the chamber
+    const wellExpand = isMobileView
+      ? 0
+      : THREE.MathUtils.smoothstep(scrollProgress, 0.58, 0.68);
+    const wellScaleY = 1 + wellExpand * 2.4;
+    innerWellMesh.scale.y = wellScaleY;
+    wellGridTex.repeat.y = 6 * wellScaleY;
+    historyCardsGroup.visible = !isMobileView;
+
     const targetHistoryYaw = historyIndex * ((Math.PI * 2) / historyCards.length);
-    currentHistoryYaw += (targetHistoryYaw - currentHistoryYaw) * 0.12;
+    let yawDiff = (targetHistoryYaw - currentHistoryYaw) % (Math.PI * 2);
+    if (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+    if (yawDiff <= -Math.PI) yawDiff += Math.PI * 2;
+    currentHistoryYaw += yawDiff * 0.12;
     historyCardsGroup.rotation.y = currentHistoryYaw;
     rimBeacons.rotation.y = elapsed * 0.22;
     emitterRingOuter.rotation.z = elapsed * 0.4;
     emitterRingInner.rotation.z = -elapsed * 0.6;
 
-    // Volumetric beam shader uniforms (surge brightly during scroll abduction)
+    // Volumetric beam shader uniforms (surge brightly during scroll abduction, fade to 0 inside chamber)
     const abductSurge =
       Math.sin(THREE.MathUtils.clamp(scrollProgress / 0.3, 0, 1) * Math.PI) * 0.55;
     beamMaterial.uniforms.uTime.value = elapsed + abductSurge * 1.4;
     innerBeamMaterial.uniforms.uTime.value = elapsed * 1.15 + abductSurge * 1.8;
-    // Fade beam smoothly once camera settles deep inside corridor
-    const beamFade = 1.0 - THREE.MathUtils.smoothstep(scrollProgress, 0.45, 0.78);
+    // Fade beam completely out once camera settles inside corridor
+    const beamFade = 1.0 - THREE.MathUtils.smoothstep(scrollProgress, 0.45, 0.7);
     beamMaterial.uniforms.uOpacityScale.value =
-      0.35 + beamFade * 0.65 + abductSurge;
+      beamFade * (1.0 + abductSurge);
     innerBeamMaterial.uniforms.uOpacityScale.value =
-      0.25 + beamFade * 0.75 + abductSurge;
+      beamFade * (1.0 + abductSurge);
 
-    // Hide exterior armor fins once camera enters UFO chamber
-    finsGroup.visible = scrollProgress < 0.66;
+    // Hide exterior armor fins, emitter rings, beam motes, crystals & starfield once camera enters UFO chamber
+    finsGroup.visible = scrollProgress < 0.58;
+    emitterRingOuter.visible = scrollProgress < 0.58;
+    emitterRingInner.visible = scrollProgress < 0.58;
+    beamParticles.visible = scrollProgress < 0.62;
+    asteroids.visible = scrollProgress < 0.62;
+    starfield.visible = scrollProgress < 0.62;
 
     // Floating light-steps subtle levitation (hidden once camera enters UFO chamber)
     const showSteps = scrollProgress < 0.72;

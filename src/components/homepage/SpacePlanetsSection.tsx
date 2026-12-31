@@ -1,16 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from 'react';
-import { AtSign, Clock, FileText, Globe, Mail, MapPin, Phone, Sparkles, Ticket, Trophy } from 'lucide-react';
-import { TechnoraPixelMascot } from './TechnoraIcons';
+import { memo, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { FileText, LayoutGrid, Mail, Phone } from 'lucide-react';
+import { EventDirectoryCarousel } from './EventDirectoryCarousel';
 
 interface SpacePlanetsSectionProps {
   onChapterChange?: (idx: number) => void;
+  eventsUnlocked?: boolean;
+  onNavigateSponsorship?: () => void;
 }
 
-const SECTION_IDS = ['events', 'register', 'sponsorship', 'contact'] as const;
+const SECTION_IDS = ['events', 'sponsorship', 'contact'] as const;
 
-export function SpacePlanetsSection({ onChapterChange }: SpacePlanetsSectionProps) {
+export const SpacePlanetsSection = memo(function SpacePlanetsSection({
+  onChapterChange,
+  eventsUnlocked = false,
+  onNavigateSponsorship,
+}: SpacePlanetsSectionProps) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const spaceCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [revealed, setRevealed] = useState<Record<string, boolean>>({ events: true });
@@ -34,7 +41,7 @@ export function SpacePlanetsSection({ onChapterChange }: SpacePlanetsSectionProp
           }
         });
       },
-      { threshold: 0.25 }
+      { rootMargin: '-35% 0px -35% 0px', threshold: 0 }
     );
 
     elements.forEach((el) => observer.observe(el));
@@ -243,99 +250,74 @@ export function SpacePlanetsSection({ onChapterChange }: SpacePlanetsSectionProp
       ref={sectionRef}
       id="space-planets"
       aria-label="Technora 4.0 Festival Sections"
-      className="relative w-full bg-[#03000a]"
+      className="relative w-full overflow-x-clip bg-[#03000a]"
     >
       {/* Sticky Animated Deep-Space Starfield & Nebula Backdrop */}
       <div className="sticky top-0 h-[100svh] w-full overflow-hidden pointer-events-none">
         <canvas ref={spaceCanvasRef} className="h-full w-full block" aria-hidden="true" />
       </div>
 
-      <div className="relative z-10 -mt-[100svh] mx-auto max-w-[1120px] px-4 sm:px-8 lg:px-12 pt-24 sm:pt-36 pb-16 sm:pb-24 space-y-16 sm:space-y-32">
-        {/* 01. EVENTS — COMING SOON */}
+      <div className="relative z-10 -mt-[100svh] w-full">
+        {/* 01. EVENTS — Full-Screen Horizontal Gallery Walk */}
         <div
           id="events"
-          className={`scroll-mt-28 flex justify-center transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            revealed.events
-              ? 'opacity-100 translate-y-0 scale-100'
-              : 'opacity-0 translate-y-12 scale-[0.98]'
-          }`}
+          className="scroll-mt-0 relative w-full min-h-[100svh] flex flex-col justify-center gap-1 sm:gap-0 sm:justify-between pt-20 sm:pt-24 pb-4 sm:pb-8 overflow-hidden"
         >
-          <div className="w-full max-w-[760px] border border-[#5c388f] bg-[#17003a]/85 backdrop-blur-md p-6 sm:p-10 text-center shadow-[0_0_40px_rgba(92,56,143,0.35)]">
-            <div className="flex items-center justify-center gap-2 text-[#cbf838]">
-              <Trophy className="h-4 w-4" />
-              <span
-                className="text-xs font-bold uppercase tracking-[0.24em]"
-                style={{ fontFamily: 'var(--font-secondary)' }}
-              >
-                01 · EVENTS
-              </span>
-            </div>
-
-            <div className="mt-4 flex justify-center">
-              <TechnoraPixelMascot className="h-10 w-12 text-[#cbf838]" />
-            </div>
-
+          <div className="text-center shrink-0 px-4">
             <h2
-              className="mt-4 text-2xl sm:text-4xl font-bold uppercase tracking-wider text-white"
+              className="text-xl sm:text-3xl font-bold uppercase tracking-wide text-white"
               style={{ fontFamily: 'var(--font-pixel)' }}
             >
-              COMING SOON
+              EVENTS &amp; COMPETITIONS
             </h2>
-            <p
-              className="mx-auto mt-3 max-w-xl text-xs sm:text-sm font-bold leading-relaxed text-white/80"
+            <p className="mt-1 text-xs sm:text-sm text-white/75">
+              Click the card to view more details.
+            </p>
+          </div>
+
+          <div className="sm:flex-1 min-h-0 flex flex-col justify-center sm:-mt-5 w-full">
+            <EventDirectoryCarousel
+              onNavigateSponsorship={onNavigateSponsorship}
+            />
+          </div>
+
+          <div className="shrink-0 flex justify-center pt-1 pb-1">
+            <Link
+              href="/register"
+              className="group relative inline-flex items-center gap-2 rounded-xl border-2 border-[#cbf838] bg-[#17003a]/90 px-5 py-1.5 text-xs font-extrabold uppercase tracking-[0.16em] text-[#cbf838] shadow-[0_0_18px_rgba(203,248,56,0.35)] hover:bg-[#cbf838] hover:text-[#17003a] active:scale-95 transition-all"
               style={{ fontFamily: 'var(--font-secondary)' }}
             >
-              Technical competitions, esports tournaments, hands-on workshops, and campus experiences are locking in. Full event lineup dropping soon.
-            </p>
-
-            <div className="mt-6 inline-flex items-center gap-2 border border-[#cbf838]/60 bg-[#0d0321]/90 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#cbf838]" style={{ fontFamily: 'var(--font-secondary)' }}>
-              <Clock className="h-3.5 w-3.5" />
-              <span>STAY TUNED · 11 &amp; 12 JANUARY 2027</span>
-            </div>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-1.5 top-1.5 h-1.5 w-1.5 border-l border-t border-[#cbf838]/70 group-hover:border-[#17003a]/60"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-1.5 top-1.5 h-1.5 w-1.5 border-r border-t border-[#cbf838]/70 group-hover:border-[#17003a]/60"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-1.5 bottom-1.5 h-1.5 w-1.5 border-l border-b border-[#cbf838]/70 group-hover:border-[#17003a]/60"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-1.5 bottom-1.5 h-1.5 w-1.5 border-r border-b border-[#cbf838]/70 group-hover:border-[#17003a]/60"
+              />
+              <LayoutGrid className="h-4 w-4" />
+              <span>VIEW ALL</span>
+            </Link>
           </div>
         </div>
 
-        {/* 02. REGISTRATIONS — COMING SOON */}
         <div
-          id="register"
-          className={`scroll-mt-28 flex justify-center transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            revealed.register
-              ? 'opacity-100 translate-y-0 scale-100'
-              : 'opacity-0 translate-y-12 scale-[0.98]'
-          }`}
+          className={
+            eventsUnlocked
+              ? 'mx-auto max-w-[1160px] px-4 sm:px-8 lg:px-10 pt-20 sm:pt-28 pb-12 sm:pb-24 space-y-10 sm:space-y-20'
+              : 'hidden'
+          }
         >
-          <div className="w-full max-w-[760px] border border-[#5c388f] bg-[#17003a]/85 backdrop-blur-md p-6 sm:p-10 text-center shadow-[0_0_40px_rgba(92,56,143,0.35)]">
-            <div className="flex items-center justify-center gap-2 text-[#cbf838]">
-              <Ticket className="h-4 w-4" />
-              <span
-                className="text-xs font-bold uppercase tracking-[0.24em]"
-                style={{ fontFamily: 'var(--font-secondary)' }}
-              >
-                02 · REGISTRATIONS
-              </span>
-            </div>
 
-            <h2
-              className="mt-4 text-2xl sm:text-4xl font-bold uppercase tracking-wider text-white"
-              style={{ fontFamily: 'var(--font-pixel)' }}
-            >
-              COMING SOON
-            </h2>
-            <p
-              className="mx-auto mt-3 max-w-xl text-xs sm:text-sm font-bold leading-relaxed text-white/80"
-              style={{ fontFamily: 'var(--font-secondary)' }}
-            >
-              The Technora 4.0 registration portal for solo and squad entries will open shortly. Follow @technora.fest for live slot alerts.
-            </p>
-
-            <div className="mt-6 inline-flex items-center gap-2 border border-[#cbf838]/60 bg-[#0d0321]/90 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#cbf838]" style={{ fontFamily: 'var(--font-secondary)' }}>
-              <Clock className="h-3.5 w-3.5" />
-              <span>PORTAL OPENING SOON</span>
-            </div>
-          </div>
-        </div>
-
-        {/* 03. SPONSORSHIP — COMING SOON */}
+        {/* 03. SPONSORSHIP */}
         <div
           id="sponsorship"
           className={`scroll-mt-28 flex justify-center transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -344,47 +326,44 @@ export function SpacePlanetsSection({ onChapterChange }: SpacePlanetsSectionProp
               : 'opacity-0 translate-y-12 scale-[0.98]'
           }`}
         >
-          <div className="w-full max-w-[760px] border border-[#5c388f] bg-[#17003a]/85 backdrop-blur-md p-6 sm:p-10 text-center shadow-[0_0_40px_rgba(92,56,143,0.35)]">
-            <div className="flex items-center justify-center gap-2 text-[#cbf838]">
-              <Sparkles className="h-4 w-4" />
-              <span
-                className="text-xs font-bold uppercase tracking-[0.24em]"
+          <div className="w-full max-w-[920px] rounded-xl sm:rounded-2xl border border-[#5c388f] bg-[#17003a]/90 p-5 sm:p-8 shadow-[0_0_40px_rgba(92,56,143,0.35)]">
+            <div className="mb-6 text-center">
+              <div className="flex items-center justify-center text-[#cbf838]">
+                <span
+                  className="text-xs font-bold uppercase tracking-[0.24em]"
+                  style={{ fontFamily: 'var(--font-secondary)' }}
+                >
+                  SPONSORSHIP
+                </span>
+              </div>
+              <h2
+                className="mt-1.5 text-2xl sm:text-3xl font-bold uppercase tracking-wide text-white"
+                style={{ fontFamily: 'var(--font-pixel)' }}
+              >
+                PARTNER WITH TECHNORA 4.0
+              </h2>
+              <p
+                className="mx-auto mt-2 max-w-2xl text-xs font-bold leading-relaxed text-white/80"
                 style={{ fontFamily: 'var(--font-secondary)' }}
               >
-                03 · SPONSORSHIP
-              </span>
+                Connect your brand with 2,500+ tech builders, gamers, and student innovators across Malabar and beyond.
+              </p>
             </div>
 
-            <h2
-              className="mt-4 text-2xl sm:text-4xl font-bold uppercase tracking-wider text-white"
-              style={{ fontFamily: 'var(--font-pixel)' }}
-            >
-              COMING SOON
-            </h2>
-            <p
-              className="mx-auto mt-3 max-w-xl text-xs sm:text-sm font-bold leading-relaxed text-white/80"
-              style={{ fontFamily: 'var(--font-secondary)' }}
-            >
-              Official sponsorship tiers and brand partnership deck for Technora 4.0 are launching soon. Early inquiries are welcome.
-            </p>
-
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               <a
                 href="/technora-4-sponsorship-deck.pdf"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 border-2 border-[#cbf838] bg-[#cbf838] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] text-[#17003a] hover:bg-transparent hover:text-[#cbf838] transition-colors"
+                className="inline-flex items-center gap-2 rounded-xl border-2 border-[#cbf838] bg-[#cbf838] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] text-[#17003a] hover:bg-transparent hover:text-[#cbf838] transition-colors"
                 style={{ fontFamily: 'var(--font-pixel)' }}
               >
                 <FileText className="h-4 w-4" />
                 <span>SPONSORSHIP DECK</span>
               </a>
-            </div>
-
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3 text-xs font-bold">
               <a
                 href="tel:+917736382182"
-                className="inline-flex items-center gap-2 border border-[#5c388f] bg-[#0d0321]/90 px-4 py-2 text-white/90 hover:border-[#cbf838] hover:text-[#cbf838] transition-colors"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#5c388f] bg-[#0d0321]/90 px-4 py-2.5 text-xs font-bold text-white/90 hover:border-[#cbf838] hover:text-[#cbf838] transition-colors"
                 style={{ fontFamily: 'var(--font-secondary)' }}
               >
                 <Phone className="h-3.5 w-3.5 text-[#cbf838]" />
@@ -392,7 +371,7 @@ export function SpacePlanetsSection({ onChapterChange }: SpacePlanetsSectionProp
               </a>
               <a
                 href="mailto:technora@siasindia.org?subject=Technora%204.0%20Sponsorship%20Inquiry"
-                className="inline-flex items-center gap-2 border border-[#5c388f] bg-[#0d0321]/90 px-4 py-2 text-white/90 hover:border-[#cbf838] hover:text-[#cbf838] transition-colors"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#5c388f] bg-[#0d0321]/90 px-4 py-2.5 text-xs font-bold text-white/90 hover:border-[#cbf838] hover:text-[#cbf838] transition-colors"
                 style={{ fontFamily: 'var(--font-secondary)' }}
               >
                 <Mail className="h-3.5 w-3.5 text-[#cbf838]" />
@@ -402,97 +381,84 @@ export function SpacePlanetsSection({ onChapterChange }: SpacePlanetsSectionProp
           </div>
         </div>
 
-        {/* 04. CONTACT */}
-        <div
-          id="contact"
-          className={`scroll-mt-28 flex justify-center transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            revealed.contact
-              ? 'opacity-100 translate-y-0 scale-100'
-              : 'opacity-0 translate-y-12 scale-[0.98]'
-          }`}
-        >
-          <div className="w-full max-w-[920px] border border-[#5c388f] bg-[#17003a]/90 p-6 sm:p-8 shadow-[0_0_40px_rgba(92,56,143,0.35)]">
-            <div className="mb-6">
-              <div
-                className="text-xs font-bold uppercase tracking-[0.24em] text-[#cbf838]"
-                style={{ fontFamily: 'var(--font-secondary)' }}
-              >
-                04 · CONTACT DETAILS
-              </div>
-              <h2
-                className="mt-1.5 text-2xl sm:text-3xl font-bold uppercase tracking-wide text-white"
-                style={{ fontFamily: 'var(--font-pixel)' }}
-              >
-                REACH THE TECHNORA DESK
-              </h2>
+        {/* Mobile-Only About TECHNORA 4.0 Writing Section (after Sponsorship) */}
+        <div className="sm:hidden flex justify-center">
+          <div className="w-full max-w-[920px] rounded-2xl border border-[#5c388f] bg-[#17003a]/90 p-6 shadow-[0_0_40px_rgba(92,56,143,0.35)]">
+            <div
+              className="text-xs font-bold uppercase tracking-[0.24em] text-[#cbf838]"
+              style={{ fontFamily: 'var(--font-secondary)' }}
+            >
+              ABOUT TECHNORA 4.0
+            </div>
+            <h2
+              className="mt-1.5 text-2xl font-bold uppercase tracking-wide text-white"
+              style={{ fontFamily: 'var(--font-pixel)' }}
+            >
+              NATIONAL-LEVEL TECHNOLOGY FEST
+            </h2>
+
+            <div
+              className="mt-4 space-y-3 text-xs leading-relaxed text-white/85"
+              style={{ fontFamily: 'var(--font-secondary)' }}
+            >
+              <p>
+                TECHNORA 4.0 is a national-level technology fest organized by the Departments of BCA, Computer Science, and AI at SAFI Institute of Advanced Study (SIAS), Vazhayur.
+              </p>
+              <p>
+                Where the pixel meets the future. Two departments, three programmes, one national-level stage to learn, compete, collaborate &amp; connect.
+              </p>
+              <p>
+                Bringing students across Kerala together to explore tech, showcase talent &amp; learn via hackathons, gaming, creative events &amp; AI workshops.
+              </p>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div
-                style={{ transitionDelay: '0ms' }}
-                className={`border border-[#5c388f] bg-[#0d0321]/85 p-4 transition-all duration-700 ease-out hover:-translate-y-1 hover:border-[#cbf838]/75 ${
-                  revealed.contact ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
-                }`}
-              >
-                <MapPin className="h-5 w-5 text-[#cbf838]" />
-                <div className="mt-2.5 text-[11px] font-bold uppercase tracking-wider text-[#cbf838]">
-                  VENUE
-                </div>
-                <p className="mt-1 text-xs font-bold leading-relaxed text-white/85">
-                  SAFI Institute of Advanced Study (Autonomous), Vazhayur
+            <div
+              className="mt-5 grid gap-4 border-t border-[#5c388f]/60 pt-4 text-xs leading-relaxed text-white/80"
+              style={{ fontFamily: 'var(--font-secondary)' }}
+            >
+              <div>
+                <h3
+                  className="text-xs font-bold uppercase tracking-wider text-[#cbf838]"
+                  style={{ fontFamily: 'var(--font-pixel)' }}
+                >
+                  OUR MISSION
+                </h3>
+                <p className="mt-1">
+                  To provide students with opportunities to learn, compete, collaborate, and develop practical skills through technology and creativity.
                 </p>
               </div>
-
-              <div
-                style={{ transitionDelay: '80ms' }}
-                className={`border border-[#5c388f] bg-[#0d0321]/85 p-4 transition-all duration-700 ease-out hover:-translate-y-1 hover:border-[#cbf838]/75 ${
-                  revealed.contact ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
-                }`}
-              >
-                <Mail className="h-5 w-5 text-[#cbf838]" />
-                <div className="mt-2.5 text-[11px] font-bold uppercase tracking-wider text-[#cbf838]">
-                  EMAIL
-                </div>
-                <a
-                  href="mailto:technora@siasindia.org"
-                  className="mt-1 block text-xs sm:text-sm font-bold text-white hover:text-[#cbf838] break-all"
+              <div>
+                <h3
+                  className="text-xs font-bold uppercase tracking-wider text-[#cbf838]"
+                  style={{ fontFamily: 'var(--font-pixel)' }}
                 >
-                  technora@siasindia.org
-                </a>
+                  OUR VISION
+                </h3>
+                <p className="mt-1">
+                  To grow TECHNORA into a leading national-level student technology fest, inspiring innovation, encouraging talent, and bringing young minds together.
+                </p>
               </div>
+            </div>
 
-              <div
-                style={{ transitionDelay: '240ms' }}
-                className={`border border-[#5c388f] bg-[#0d0321]/85 p-4 transition-all duration-700 ease-out hover:-translate-y-1 hover:border-[#cbf838]/75 ${
-                  revealed.contact ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
-                }`}
-              >
-                <AtSign className="h-5 w-5 text-[#cbf838]" />
-                <div className="mt-2.5 text-[11px] font-bold uppercase tracking-wider text-[#cbf838]">
-                  SOCIAL &amp; WEB
-                </div>
-                <a
-                  href="https://instagram.com/technora.fest"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 block text-xs font-bold text-white hover:text-[#cbf838]"
-                >
-                  @technora.fest
-                </a>
-                <a
-                  href="https://www.technorafest.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-white/75 hover:text-[#cbf838]"
-                >
-                  <Globe className="h-3.5 w-3.5" />
-                  www.technorafest.com
-                </a>
+            <div
+              className="mt-5 space-y-1.5 border-t border-[#5c388f]/60 pt-4 text-[11px] font-bold text-white/75"
+              style={{ fontFamily: 'var(--font-secondary)' }}
+            >
+              <div>
+                <span className="text-[#cbf838]">ORGANISED BY:</span> Depts of BCA, CS &amp; AI · SIAS
+              </div>
+              <div>
+                <span className="text-[#cbf838]">ACTIVITIES &amp; EVENTS:</span> Hackathons · Gaming · AI &amp; Tech
+              </div>
+              <div>
+                <span className="text-[#cbf838]">DATES:</span> 11 &amp; 12 January 2027 · @technora.fest
               </div>
             </div>
           </div>
         </div>
+
+        </div>
       </div>
     </section>
   );
-}
+});

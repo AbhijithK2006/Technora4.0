@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Gamepad2 } from 'lucide-react';
 import { TechnoraPixelMascot } from './TechnoraIcons';
 
 export interface SectionStep {
@@ -43,25 +42,13 @@ export function SpaceHud({
   const heroOnlyOpacity = Math.max(0, 1 - clamped * 5.5);
   const showHeroOnly = heroOnlyOpacity > 0.02;
   const currentPageLabel = inNormalSite
-    ? ['EVENTS', 'REGISTER', 'SPONSORSHIP', 'CONTACT'][planetChapter] ?? 'EVENTS'
+    ? ['EVENTS', 'SPONSORSHIP', 'CONTACT'][planetChapter] ?? 'EVENTS'
     : clamped >= 0.72
       ? 'HISTORY'
       : 'HOME';
 
   return (
     <>
-      {/* Top-Left "ORBIT" Quick-Return Pill when inside normal scrolling site */}
-      {inNormalSite && onNavigate && (
-        <button
-          type="button"
-          onClick={() => onNavigate('home')}
-          className="fixed top-3.5 left-3 sm:left-5 z-40 hidden sm:inline-flex items-center gap-2 border border-[#5c388f] bg-[#17003a]/90 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#cbf838] hover:border-[#cbf838] hover:bg-[#cbf838] hover:text-[#17003a] transition-colors cursor-pointer pointer-events-auto shadow-[0_0_16px_rgba(92,56,143,0.45)]"
-          style={{ fontFamily: 'var(--font-secondary)' }}
-        >
-          <span>&larr; ORBIT</span>
-        </button>
-      )}
-
       {/* Top-Center Space Orbital HUD Banner with Technora Logo & Toggleable Navbar */}
       <div
         aria-label="TECHNORA 4.0 Space HUD Header"
@@ -71,7 +58,7 @@ export function SpaceHud({
           <svg
             viewBox="0 0 680 58"
             fill="none"
-            className="w-full h-12 sm:h-14 drop-shadow-[0_0_14px_rgba(92,56,143,0.5)]"
+            className="w-full h-auto aspect-[680/58] drop-shadow-[0_0_14px_rgba(92,56,143,0.5)]"
             aria-hidden="true"
           >
             {/* Outer orbital trajectory arc */}
@@ -182,7 +169,7 @@ export function SpaceHud({
           onClick={() => setNavOpen((v) => !v)}
           aria-expanded={navOpen}
           aria-label="Toggle navigation menu"
-          className="mt-0.5 flex h-5 w-8 items-center justify-center pointer-events-auto cursor-pointer focus:outline-none"
+          className="-mt-1 flex h-4 w-8 items-center justify-center pointer-events-auto cursor-pointer focus:outline-none"
         >
           <svg
             viewBox="0 0 16 10"
@@ -201,18 +188,17 @@ export function SpaceHud({
           </svg>
         </button>
 
-        {/* Expandable Navbar Drawer */}
+        {/* Expandable Navbar Drawer (Vertical Downwards) */}
         {navOpen && onNavigate && (
           <nav
             aria-label="Primary Navigation"
-            className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 border border-[#cbf838]/70 bg-[#17003a]/95 px-3 py-2 shadow-[0_0_24px_rgba(92,56,143,0.65)] pointer-events-auto"
+            className="mt-1.5 flex w-[min(86vw,250px)] flex-col items-stretch gap-1.5 border border-[#cbf838]/70 bg-[#17003a]/95 p-2 shadow-[0_0_24px_rgba(92,56,143,0.65)] pointer-events-auto"
           >
             {[
               { id: 'home', label: 'HOME', idx: -1 },
-              { id: 'events', label: '01 · EVENTS', idx: 0 },
-              { id: 'register', label: '02 · REGISTRATIONS', idx: 1 },
-              { id: 'sponsorship', label: '03 · SPONSORSHIP', idx: 2 },
-              { id: 'contact', label: '04 · CONTACT', idx: 3 },
+              { id: 'events', label: 'EVENTS', idx: 0 },
+              { id: 'sponsorship', label: 'SPONSORSHIP', idx: 1 },
+              { id: 'contact', label: 'CONTACT', idx: 2 },
             ].map((item) => {
               const active =
                 item.idx === -1 ? !inNormalSite : inNormalSite && planetChapter === item.idx;
@@ -224,7 +210,7 @@ export function SpaceHud({
                     onNavigate(item.id);
                     setNavOpen(false);
                   }}
-                  className={`px-2.5 py-1 text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`w-full px-3 py-1.5 text-center text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
                     active
                       ? 'bg-[#cbf838] text-[#17003a]'
                       : 'border border-[#5c388f]/70 bg-[#0d0321]/85 text-white/85 hover:border-[#cbf838] hover:text-[#cbf838]'
@@ -238,7 +224,7 @@ export function SpaceHud({
             <Link
               href="/register"
               onClick={() => setNavOpen(false)}
-              className="sm:hidden border border-[#cbf838] bg-[#cbf838] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#17003a] hover:bg-white transition-colors whitespace-nowrap"
+              className="sm:hidden w-full border border-[#cbf838] bg-[#cbf838] px-3 py-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-[#17003a] hover:bg-white transition-colors whitespace-nowrap"
               style={{ fontFamily: 'var(--font-pixel)' }}
             >
               REGISTER NOW
@@ -400,20 +386,6 @@ export function SpaceHud({
           </div>
         </div>
       </aside>
-
-      {/* Mobile Compact Game-Like Button attached to bottom-right */}
-      {showHeroOnly && (
-        <button
-          type="button"
-          onClick={onOpenGame}
-          aria-label="Play Technora Runner Game"
-          style={{ opacity: heroOnlyOpacity }}
-          className="sm:hidden fixed bottom-3.5 right-3 z-30 pointer-events-auto cursor-pointer select-none inline-flex items-center gap-1.5 border-2 border-[#cbf838] bg-[#17003a]/95 px-2.5 py-2 text-[10px] font-bold uppercase tracking-wider text-[#cbf838] shadow-[0_0_16px_rgba(203,248,56,0.35),inset_0_0_10px_rgba(92,56,143,0.45)] active:scale-95 transition-transform"
-        >
-          <Gamepad2 className="h-3.5 w-3.5 text-[#cbf838]" />
-          <span style={{ fontFamily: 'var(--font-pixel)' }}>PLAY</span>
-        </button>
-      )}
 
       {/* Bottom-Right Sci-Fi HUD Game Launch Button (Desktop / Tablet hero only) */}
       {showHeroOnly && (
