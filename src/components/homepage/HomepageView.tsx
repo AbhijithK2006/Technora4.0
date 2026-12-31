@@ -100,9 +100,13 @@ export function HomepageView() {
     const syncScroll = () => {
       raf = 0;
       const normalSiteEl = document.getElementById("normal-site-start");
+      const maxScrollY = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
       const runwayEnd = normalSiteEl
-        ? Math.max(1, normalSiteEl.offsetTop)
-        : Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        ? Math.min(maxScrollY, Math.max(1, normalSiteEl.offsetTop))
+        : maxScrollY;
 
       const progress = Math.min(1, Math.max(0, window.scrollY / runwayEnd));
       scrollProgressRef.current = progress;
@@ -110,8 +114,8 @@ export function HomepageView() {
 
       const isMobile = window.innerWidth < 640;
       const enteredNormalSite = normalSiteEl
-        ? window.scrollY >= normalSiteEl.offsetTop - 24 ||
-          (!isMobile && progress >= 0.8)
+        ? window.scrollY >= runwayEnd - 24 ||
+          progress >= (isMobile ? 0.88 : 0.8)
         : false;
       setInNormalSite(enteredNormalSite);
 

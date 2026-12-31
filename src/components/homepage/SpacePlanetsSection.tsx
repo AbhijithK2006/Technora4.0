@@ -261,7 +261,7 @@ export const SpacePlanetsSection = memo(function SpacePlanetsSection({
         {/* 01. EVENTS — Full-Screen Horizontal Gallery Walk */}
         <div
           id="events"
-          className="scroll-mt-0 relative w-full min-h-[100svh] flex flex-col justify-center gap-1 sm:gap-0 sm:justify-between pt-20 sm:pt-24 pb-4 sm:pb-8 overflow-hidden"
+          className="scroll-mt-0 relative w-full min-h-[100lvh] sm:min-h-[100svh] flex flex-col justify-center gap-1 sm:gap-0 sm:justify-between pt-20 sm:pt-24 pb-4 sm:pb-8 overflow-hidden"
         >
           <div className="text-center shrink-0 px-4">
             <h2
