@@ -1,4 +1,4 @@
-export type ArticleCategory =
+﻿export type ArticleCategory =
   | "Legacy & Leadership"
   | "Competitions"
   | "Workshops"
@@ -2849,7 +2849,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "7. Behind the Planning of TECHNORA 4.0 According to the supplied event proposal, TECHNORA 4.0 is proposed for 12 13 January 2027 at SAFI Institute of Advanced Study, Vazhayur."
+        "text": "7. Behind the Planning of TECHNORA 4.0 According to the supplied event proposal, TECHNORA 4.0 is proposed for 11th & 12th January 2027 at SAFI Institute of Advanced Study, Vazhayur."
       },
       {
         "type": "paragraph",
@@ -4009,7 +4009,7 @@ export const ARTICLES: Article[] = [
       },
       {
         "type": "paragraph",
-        "text": "6. The Experience TECHNORA 4.0 Aims to Create According to the supplied event proposal, TECHNORA 4.0 is proposed for 12 13 January 2027 at SAFI Institute of Advanced Study, Vazhayur."
+        "text": "6. The Experience TECHNORA 4.0 Aims to Create According to the supplied event proposal, TECHNORA 4.0 is proposed for 11th & 12th January 2027 at SAFI Institute of Advanced Study, Vazhayur."
       },
       {
         "type": "paragraph",
@@ -7659,3 +7659,4 @@ export function getRelatedArticles(currentSlug: string, limit = 3): Article[] {
   const rest = others.filter((a) => a.category !== current.category);
   return [...sameCategory, ...rest].slice(0, limit);
 }
+

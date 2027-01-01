@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -37,7 +37,7 @@ export function Navbar() {
                 TECHNORA <span className="text-[#D4FF33]">4.0</span>
               </span>
               <span className="text-[11px] text-[#FFFFFF]/75 tracking-wide hidden sm:block">
-                12–13 Jan 2027 • SIAS Vazhayur
+                11th & 12th Jan 2027 • SIAS Vazhayur
               </span>
             </div>
           </Link>
@@ -119,3 +119,4 @@ export function Navbar() {
     </header>
   );
 }
+
