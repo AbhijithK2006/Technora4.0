@@ -22,7 +22,6 @@ interface SpaceHudProps {
   inNormalSite?: boolean;
   planetChapter?: number;
   onNavigate?: (id: string) => void;
-  onOpenGame: () => void;
 }
 
 const RULER_TICKS = 25;
@@ -33,7 +32,6 @@ export function SpaceHud({
   inNormalSite = false,
   planetChapter = 0,
   onNavigate,
-  onOpenGame,
 }: SpaceHudProps) {
   const [navOpen, setNavOpen] = useState(false);
   const currentSector = TECHNORA_SECTIONS[activeSection] || TECHNORA_SECTIONS[0];
@@ -389,9 +387,8 @@ export function SpaceHud({
 
       {/* Bottom-Right Sci-Fi HUD Game Launch Button (Desktop / Tablet hero only) */}
       {showHeroOnly && (
-        <button
-          type="button"
-          onClick={onOpenGame}
+        <Link
+          href="/game"
           aria-label="Play Technora Runner Game"
           style={{ opacity: heroOnlyOpacity }}
           className="hidden sm:block fixed bottom-4 right-4 z-30 pointer-events-auto cursor-pointer select-none w-[200px] sm:w-[232px] xl:w-[256px] transition-all duration-150 hover:scale-[1.04] active:scale-[0.98] focus:outline-none group"
@@ -548,7 +545,7 @@ export function SpaceHud({
             </div>
           </div>
         </div>
-        </button>
+        </Link>
       )}
     </>
   );

@@ -14,7 +14,6 @@ interface HomeSectionsProps {
   onHistoryChange: (nextIndex: number) => void;
   onPlanetChapterChange?: (idx: number) => void;
   onNavigate: (id: string) => void;
-  onOpenGame?: () => void;
 }
 
 export function HomeSections({
@@ -25,7 +24,6 @@ export function HomeSections({
   onHistoryChange,
   onPlanetChapterChange,
   onNavigate,
-  onOpenGame,
 }: HomeSectionsProps) {
   // 0 -> 1 abduction progress as user scrolls through the first 28% of the page
   const rawAbduct = Math.min(1, Math.max(0, scrollProgress / 0.28));
@@ -150,15 +148,14 @@ export function HomeSections({
             >
               REGISTER NOW
             </Link>
-            <button
-              type="button"
-              onClick={onOpenGame}
+            <Link
+              href="/game"
               className="inline-flex items-center justify-center gap-1 rounded-md border border-[#cbf838] bg-[#17003a]/95 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#cbf838] shadow-[0_0_14px_rgba(203,248,56,0.3)] active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
               style={{ fontFamily: 'var(--font-secondary)' }}
             >
               <Gamepad2 className="h-3.5 w-3.5 text-[#cbf838]" />
               <span>PLAY</span>
-            </button>
+            </Link>
           </div>
         </div>
 
