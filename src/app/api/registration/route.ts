@@ -1,0 +1,157 @@
+import { createHmac } from "node:crypto";
+import { Pool } from "pg";
+import { z } from "zod";
+
+let pool: Pool | undefined;
+function database() {
+  const connectionString = process.env.REGISTRATION_DATABASE_URL;
+  if (!connectionString || process.env.REGISTRATION_ENABLED !== "true") return;
+  const url = new URL(connectionString);
+  const local =
+    url.searchParams.get("host")?.startsWith("/tmp/tech-reg.") &&
+    !process.env.VERCEL;
+  if (!local && (url.search || url.protocol !== "postgresql:")) return;
+  pool ??= new Pool({
+    connectionString,
+    max: 3,
+    connectionTimeoutMillis: 4000,
+    query_timeout: 7000,
+    ssl: local ? false : { rejectUnauthorized: true },
+  });
+  return pool;
+}
+const reply = (data: unknown, status = 200) =>
+  Response.json(data, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+const unavailable = () => reply({ error: "unavailable" }, 503);
+
+export async function GET(request: Request) {
+  const slug = new URL(request.url).searchParams.get("event");
+  if (slug !== null && !/^[a-z0-9-]{1,50}$/.test(slug))
+    return reply({ error: "invalid" }, 400);
+  try {
+    const db = database();
+    if (
+      !db ||
+      !process.env.REGISTRATION_SECRET ||
+      process.env.REGISTRATION_SECRET.length < 32
+    )
+      return reply(null);
+    if (slug === null) {
+      const { rows } = await db.query("select festival.catalog() as catalog");
+      return reply(rows[0].catalog);
+    }
+    const { rows } = await db.query(
+      "select festival.catalog() -> $1::text as listing",
+      [slug],
+    );
+    return reply(rows[0].listing);
+  } catch {
+    return unavailable();
+  }
+}
+
+const label = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^[^=+@\-\p{Cc}][^\p{Cc}]*$/u);
+const application = z
+  .strictObject({
+    slug: z.string().regex(/^[a-z0-9-]{1,50}$/),
+    version: z.uuid(),
+    requestId: z.uuidv4(),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^[6-9]\d{9}$/),
+    college: label,
+    department: label,
+    year: label,
+    team: z.union([z.literal(""), label]),
+    consent: z.literal(true),
+    people: z
+      .array(
+        z.strictObject({
+          name: label,
+          email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+        }),
+      )
+      .min(1)
+      .max(12),
+  })
+  .refine(
+    (v) =>
+      new Set(v.people.map((p) => p.email)).size === v.people.length &&
+      (v.people.length === 1 || v.team.length > 0),
+  );
+
+async function readApplication(request: Request) {
+  const reader = request.body?.getReader();
+  if (!reader) return;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > 16384) {
+      await reader.cancel();
+      return;
+    }
+    chunks.push(value);
+  }
+  return application.safeParse(
+    JSON.parse(Buffer.concat(chunks).toString("utf8")),
+  );
+}
+export async function POST(request: Request) {
+  const origin = request.headers.get("origin");
+  if (
+    !origin ||
+    origin !== process.env.REGISTRATION_ORIGIN ||
+    request.headers.get("content-type")?.split(";")[0] !== "application/json"
+  )
+    return reply({ error: "forbidden" }, 403);
+  const input = await readApplication(request).catch(() => undefined);
+  if (!input?.success) return reply({ error: "invalid" }, 400);
+  try {
+    const key = process.env.REGISTRATION_SECRET;
+    const db = database();
+    if (!db || !key || key.length < 32) return unavailable();
+    const sign = (value: string) =>
+      createHmac("sha256", key).update(value).digest("hex");
+    const data = input.data;
+    // Retries with the same request and contents reproduce the original pass.
+    const people = data.people.map((person, i) => ({
+      ...person,
+      token: sign("entry/" + i + "/" + JSON.stringify(data)).slice(0, 32),
+    }));
+    const source = process.env.VERCEL
+      ? request.headers.get("x-vercel-forwarded-for")?.split(",")[0]
+      : "local";
+    const { rows } = await db.query(
+      "select festival.book($1::jsonb,$2::text) as booking",
+      [
+        JSON.stringify({ ...data, people }),
+        sign("limit/" + (source || "unknown")),
+      ],
+    );
+    const result = rows[0].booking;
+    if (result.error)
+      return reply(result, result.error === "limit" ? 429 : 409);
+    if (!result.id) return unavailable();
+    return reply(
+      {
+        id: result.id,
+        passes: people.map(({ name, token }) => ({ name, token })),
+      },
+      201,
+    );
+  } catch {
+    return unavailable();
+  }
+}

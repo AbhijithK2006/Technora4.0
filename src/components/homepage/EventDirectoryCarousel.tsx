@@ -1,5 +1,6 @@
 "use client";
 
+import Booking from '../register/Booking';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -7,6 +8,8 @@ import { TechnoraPixelMascot } from './TechnoraIcons';
 import { EventArtwork, getEventPalette } from './EventArtwork';
 
 export interface EventDirectoryItem {
+  slug: string;
+  artworkTitle?: string;
   category: string;
   badge: string;
   title: string;
@@ -22,6 +25,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '01 · TECHNICAL COMPETITIONS',
     badge: 'COMPETITION',
+    slug: 'hackathon',
     title: 'HACKATHON',
     description:
       'Build practical, innovative solutions under pressure and pitch your working prototype against competing teams.',
@@ -39,6 +43,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '01 · TECHNICAL COMPETITIONS',
     badge: 'COMPETITION',
+    slug: 'paper-presentation',
     title: 'PAPER PRESENTATION',
     description:
       'Present original research, technical insights, and structured findings to an evaluation panel.',
@@ -56,6 +61,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '01 · TECHNICAL COMPETITIONS',
     badge: 'COMPETITION',
+    slug: 'prompt-challenge',
     title: 'PROMPT CHALLENGE',
     description:
       'Craft sharp, effective AI prompts to solve creative and technical tasks with speed and accuracy.',
@@ -73,6 +79,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '01 · TECHNICAL COMPETITIONS',
     badge: 'COMPETITION',
+    slug: 'quiz',
     title: 'QUIZ',
     description:
       'Test your breadth of knowledge across tech, logic, and general trivia in a fast-paced showdown.',
@@ -90,6 +97,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '02 · EXPERIENCE & GAMING',
     badge: 'EXPERIENCE',
+    slug: 'treasure-hunt',
     title: 'TREASURE HUNT',
     description:
       'Follow clues, solve riddles, and race across campus checkpoints to crack the final mystery first.',
@@ -107,6 +115,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '02 · EXPERIENCE & GAMING',
     badge: 'EXPERIENCE',
+    slug: 'escape-room',
     title: 'ESCAPE ROOM',
     description:
       'Collaborate against the clock to decode puzzles, unlock clues, and break out of a themed challenge room.',
@@ -124,6 +133,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '02 · EXPERIENCE & GAMING',
     badge: 'GAMING',
+    slug: 'mini-militia',
     title: 'MINI MILITIA',
     description:
       'Jump into high-intensity arena matches and outmaneuver rivals for top-bracket placement.',
@@ -141,6 +151,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '02 · EXPERIENCE & GAMING',
     badge: 'GAMING',
+    slug: 'efootball',
     title: 'eFOOTBALL',
     description:
       'Compete head-to-head on the virtual pitch with tactical play, quick reactions, and match control.',
@@ -158,6 +169,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '02 · EXPERIENCE & GAMING',
     badge: 'GAMING',
+    slug: 'pubg',
     title: 'PUBG',
     description:
       'Drop in, manage resources, and survive to the final circle in squad or solo tournament rounds.',
@@ -175,6 +187,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '02 · EXPERIENCE & GAMING',
     badge: 'GAMING',
+    slug: 'game-center',
     title: 'GAME CENTER',
     description:
       'Drop in for casual multiplayer sessions and hands-on gaming between main brackets.',
@@ -192,6 +205,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '03 · CREATE, LEARN & EXPLORE',
     badge: 'COMPETITION',
+    slug: 'spot-video',
     title: 'SPOT VIDEO & VIDEOGRAPHY',
     description:
       'Capture, frame, and edit compelling on-spot footage that tells a story from the festival floor.',
@@ -209,6 +223,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '03 · CREATE, LEARN & EXPLORE',
     badge: 'WORKSHOP',
+    slug: 'quantum-computing',
     title: 'QUANTUM COMPUTING',
     description:
       'Explore core quantum concepts, qubits, and emerging computational workflows in a guided workshop.',
@@ -226,6 +241,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '03 · CREATE, LEARN & EXPLORE',
     badge: 'WORKSHOP',
+    slug: 'ai-marketing',
     title: 'AI DIGITAL MARKETING',
     description:
       'Learn practical ways to apply AI tools to campaigns, content workflows, and audience growth.',
@@ -243,6 +259,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '03 · CREATE, LEARN & EXPLORE',
     badge: 'WORKSHOP',
+    slug: 'stock-trading',
     title: 'STOCK MARKET & TRADING',
     description:
       'Get an applied overview of market mechanics, chart reading, and risk awareness.',
@@ -260,6 +277,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '03 · CREATE, LEARN & EXPLORE',
     badge: 'HIGHLIGHT',
+    slug: 'expo',
     title: 'TECH STALLS & EXPO',
     description:
       'Browse interactive demos, student projects, and exhibitor showcases across the venue.',
@@ -277,6 +295,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '03 · CREATE, LEARN & EXPLORE',
     badge: 'HIGHLIGHT',
+    slug: 'closing',
     title: 'CULTURAL & CLOSING',
     description:
       'Wrap up Technora 4.0 with performances, highlights, and end-of-fest celebrations.',
@@ -292,6 +311,37 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     ],
   },
 ];
+
+type PublicInfo = { content?: { title?: string; description?: string; prizeValue?: string; rules?: string } };
+
+export function useEventDirectory() {
+  const [items, setItems] = useState(EVENT_DIRECTORY);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/registration', { signal: controller.signal, cache: 'no-store' })
+      .then(async response => {
+        if (!response.ok) return;
+        const data: Record<string, PublicInfo> | null = await response.json();
+        if (!data) return;
+        setItems(EVENT_DIRECTORY.map(item => {
+          const content = data[item.slug]?.content;
+          if (!content) return item;
+          const rules = content.rules?.split('\n').map(line => line.trim()).filter(Boolean);
+          return {
+            ...item,
+            artworkTitle: item.title,
+            title: content.title || item.title,
+            description: content.description || item.description,
+            prizeValue: content.prizeValue || item.prizeValue,
+            guidelines: rules?.length ? rules : item.guidelines,
+          };
+        }));
+      })
+      .catch(() => { /* Keep the static directory when the API is offline. */ });
+    return () => controller.abort();
+  }, []);
+  return items;
+}
 
 export function PixelCardArtwork({ kind }: { kind: EventDirectoryItem['icon'] }) {
   if (kind === 'chest') {
@@ -422,7 +472,7 @@ export function EventTradingCard({
   onOpenRegister: (ev: EventDirectoryItem) => void;
   onCardClick?: () => void;
 }) {
-  const pal = getEventPalette(ev.title, ev.category);
+  const pal = getEventPalette(ev.artworkTitle || ev.title, ev.category);
 
   return (
     <div
@@ -468,7 +518,7 @@ export function EventTradingCard({
 
         {/* Full-Bleed Illustrated Scene Window */}
         <div className="relative flex-1 min-h-[155px] sm:min-h-[195px] overflow-hidden">
-          <EventArtwork title={ev.title} />
+          <EventArtwork title={ev.artworkTitle || ev.title} />
 
           {/* Hover Overlay: Centered Main Heading with Background Blur */}
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#090218]/65 px-3 text-center opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100">
@@ -584,13 +634,13 @@ export function EventGuidelinesModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`${event.title} Guidelines`}
+      aria-label={`${event.title} ${tab}`}
       onClick={onClose}
       className="fixed inset-0 z-[200] flex items-center justify-center bg-[#04000d]/80 backdrop-blur-md p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative flex w-full max-w-lg h-[min(560px,82svh)] flex-col rounded-lg border-2 border-[#cbf838] bg-[#17003a] p-4 sm:p-6 text-white shadow-[0_0_40px_rgba(203,248,56,0.25)]"
+        className="relative flex w-full max-w-lg h-[min(720px,88svh)] flex-col rounded-lg border-2 border-[#cbf838] bg-[#17003a] p-4 sm:p-6 text-white shadow-[0_0_40px_rgba(203,248,56,0.25)]"
       >
         {/* Header */}
         <div className="shrink-0 flex items-start justify-between gap-3 border-b border-[#5c388f]/60 pb-3.5">
@@ -655,7 +705,7 @@ export function EventGuidelinesModal({
 
         {/* Scrollable Middle Body (same height across both tabs) */}
         <div className="mt-3.5 flex-1 min-h-0 overflow-y-auto pr-1">
-          {tab === 'guidelines' ? (
+          {tab === 'guidelines' && (
             <>
               <p className="text-xs sm:text-sm leading-relaxed text-white/85">
                 {event.description}
@@ -708,7 +758,9 @@ export function EventGuidelinesModal({
                 </ul>
               </div>
             </>
-          ) : (
+          )}
+          <div hidden={tab!=='register'} className="h-full">
+            <Booking key={event.slug} event={event} placeholder={(
             <div className="flex h-full flex-col items-center justify-center border border-[#cbf838]/45 bg-[#0c0420]/90 p-5 text-center">
               <div className="mx-auto flex h-14 w-14 items-center justify-center border border-[#cbf838]/60 bg-[#17003a]">
                 <TechnoraPixelMascot className="h-8 w-9 text-[#cbf838]" />
@@ -729,7 +781,8 @@ export function EventGuidelinesModal({
                 11 &amp; 12 JANUARY 2027 · SIAS VAZHAYUR
               </div>
             </div>
-          )}
+            )} />
+          </div>
         </div>
 
         {/* Footer Actions */}
@@ -820,7 +873,7 @@ export function EventDirectoryCarousel({
   const holdDidStepRef = useRef(false);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
-  const items = EVENT_DIRECTORY;
+  const items = useEventDirectory();
   const total = items.length;
 
   useEffect(() => {
@@ -985,7 +1038,7 @@ export function EventDirectoryCarousel({
             const isElevated = i % 2 === 1;
             return (
               <div
-                key={ev.title}
+                key={ev.slug}
                 style={{
                   width: cardWidth,
                   marginRight: i === total - 1 ? 0 : cardGap,

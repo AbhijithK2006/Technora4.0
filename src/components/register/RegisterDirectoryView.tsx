@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ChevronDown, Search } from 'lucide-react';
 import {
-  EVENT_DIRECTORY,
+  useEventDirectory,
   EventGuidelinesModal,
   EventTradingCard,
   type EventDirectoryItem,
@@ -113,9 +113,10 @@ export function RegisterDirectoryView() {
     };
   }, []);
 
+  const directory = useEventDirectory();
   const filteredEvents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return EVENT_DIRECTORY.filter((ev) => {
+    return directory.filter((ev) => {
       const catMatch = selectedCategory === 'ALL' || ev.category === selectedCategory;
       if (!catMatch) return false;
       if (!q) return true;
@@ -126,7 +127,7 @@ export function RegisterDirectoryView() {
         ev.format.toLowerCase().includes(q)
       );
     });
-  }, [selectedCategory, searchQuery]);
+  }, [directory, selectedCategory, searchQuery]);
 
   return (
     <div
@@ -302,7 +303,7 @@ export function RegisterDirectoryView() {
         {filteredEvents.length > 0 ? (
           <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {filteredEvents.map((ev) => (
-              <div key={ev.title} className="mx-auto w-full max-w-[300px] sm:max-w-none">
+              <div key={ev.slug} className="mx-auto w-full max-w-[300px] sm:max-w-none">
                 <EventTradingCard
                   ev={ev}
                   onOpenDetails={(item) => {

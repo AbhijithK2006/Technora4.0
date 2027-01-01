@@ -102,6 +102,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <meta name="msvalidate.01" content="F65C5F1D0D97323EA60EDB2B9E084E84" />
       </head>
       <body className="min-h-full flex flex-col bg-[#3c206a] text-[#ffffff]">
+        {process.env.TECHNORA_LOCAL_PREVIEW === "true" ? null : <>
         {/* Google Tag Manager (GTM-W6LPVMC5 & GTM-NM5672SG) */}
         <Script
           src="https://www.googletagmanager.com/gtm.js?id=GTM-W6LPVMC5"
@@ -120,6 +121,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           `}
         </Script>
 
+        </>}
         <main className="flex-1">{children}</main>
       </body>
     </html>
