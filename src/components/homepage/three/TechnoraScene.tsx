@@ -11,6 +11,7 @@ interface TechnoraSceneProps {
   historyIndexRef: React.MutableRefObject<number>;
   reducedMotion: boolean;
   paused?: boolean;
+  onReady?: () => void;
 }
 
 const _desiredPos = new THREE.Vector3();
@@ -23,6 +24,7 @@ export function TechnoraScene({
   historyIndexRef,
   reducedMotion,
   paused = false,
+  onReady,
 }: TechnoraSceneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const backdropCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -131,6 +133,10 @@ export function TechnoraScene({
     };
 
     const render = (now: number) => {
+      if (pausedRef.current) {
+        rafId = requestAnimationFrame(render);
+        return;
+      }
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
       const t = now * 0.001;
@@ -236,6 +242,7 @@ export function TechnoraScene({
       });
     } catch {
       queueMicrotask(() => setContextLost(true));
+      onReady?.();
       return;
     }
 
@@ -268,7 +275,8 @@ export function TechnoraScene({
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
-    const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
+    const reflectionSize = isSoftwareGl ? 64 : window.innerWidth < 640 ? 128 : 256;
+    const envRT = pmremGenerator.fromScene(roomEnv, 0.04, 0.1, 100, { size: reflectionSize });
     scene.environment = envRT.texture;
     roomEnv.dispose();
     pmremGenerator.dispose();
@@ -343,10 +351,6 @@ export function TechnoraScene({
       0.35
     );
 
-    if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
-    }
-
     // Mouse & Gyroscope parallax state
     let pointerX = 0;
     let pointerY = 0;
@@ -395,8 +399,8 @@ export function TechnoraScene({
     };
     const onDeviceOrientation = (e: DeviceOrientationEvent) => {
       if (typeof e.gamma === 'number' && typeof e.beta === 'number') {
-        gyroX = THREE.MathUtils.clamp(e.gamma / 18, -1.8, 1.8);
-        gyroY = THREE.MathUtils.clamp((e.beta - 42) / 18, -1.8, 1.8);
+        gyroX = THREE.MathUtils.clamp(e.gamma / 24, -1.35, 1.35);
+        gyroY = THREE.MathUtils.clamp((e.beta - 42) / 24, -1.35, 1.35);
       }
     };
     const requestIosGyro = () => {
@@ -426,6 +430,7 @@ export function TechnoraScene({
     // 6. Render Loop with Software-WebGL Fence Sync
     let frameId = 0;
     let disposed = false;
+    let hasRendered = false;
     let smoothedScroll = scrollProgressRef.current;
     const clock = new THREE.Clock();
 
@@ -452,7 +457,8 @@ export function TechnoraScene({
 
     function tick() {
       if (disposed) return;
-      if (pausedRef.current) {
+      // Warm the shaders and keep one frame ready for the loader's fade.
+      if (hasRendered && pausedRef.current) {
         clock.getDelta();
         frameId = window.setTimeout(tick, 120);
         return;
@@ -471,8 +477,9 @@ export function TechnoraScene({
       smoothPointerY = THREE.MathUtils.damp(smoothPointerY, targetTiltY, 5.5, delta);
 
       const isPortrait = camera.aspect < 1;
-      // On mobile, map the full Hero scroll (0..1) cleanly up the stairs into the UFO entry (0..0.66)
-      const effectiveScroll = isPortrait ? smoothedScroll * 0.66 : smoothedScroll;
+      // Finish the climb before Events fades in, leaving time inside the ring.
+      const mobileEntry = true;
+      const effectiveScroll = Math.min(targetScroll, 0.78);
 
       // Update camera spline & pronounced 3D gyroscope parallax
       cameraPath.getPointAt(effectiveScroll, _desiredPos);
@@ -486,25 +493,29 @@ export function TechnoraScene({
             32 *
             (1 - THREE.MathUtils.smoothstep(effectiveScroll, 0.0, 0.55))
           : 0;
-      const insideUfoPortrait = 0;
-      const insideUfoDesktop =
-        !isPortrait
-          ? THREE.MathUtils.smoothstep(effectiveScroll, 0.55, 0.72)
-          : 0;
+      const insideUfo = mobileEntry
+        ? THREE.MathUtils.smoothstep(effectiveScroll, 0.56, 0.76)
+        : THREE.MathUtils.smoothstep(effectiveScroll, 0.55, 0.72);
       const outsidePortrait = isPortrait ? 1 - THREE.MathUtils.smoothstep(effectiveScroll, 0.0, 0.45) : 0;
       _desiredPos.x += smoothPointerX * 5.2 * parallaxScale;
-      _desiredPos.y -= smoothPointerY * 3.1 * parallaxScale + insideUfoPortrait * 0.25 - outsidePortrait * 0.6;
-      _desiredPos.z += portraitPullback + insideUfoPortrait * 2.7;
+      _desiredPos.y -= smoothPointerY * 3.1 * parallaxScale - outsidePortrait * 0.6;
+      _desiredPos.z += portraitPullback;
       _desiredLook.x += smoothPointerX * 2.1 * parallaxScale;
-      _desiredLook.y -= smoothPointerY * 1.1 * parallaxScale + insideUfoPortrait * 0.15 - outsidePortrait * 2.0;
+      _desiredLook.y -= smoothPointerY * 1.1 * parallaxScale - outsidePortrait * 2.0;
 
-      if (insideUfoDesktop > 0) {
-        _desiredPos.x = THREE.MathUtils.lerp(_desiredPos.x, 0, insideUfoDesktop);
-        _desiredPos.y = THREE.MathUtils.lerp(_desiredPos.y, 13.88, insideUfoDesktop);
-        _desiredPos.z = THREE.MathUtils.lerp(_desiredPos.z, -15.4, insideUfoDesktop);
-        _desiredLook.x = THREE.MathUtils.lerp(_desiredLook.x, 0, insideUfoDesktop);
-        _desiredLook.y = THREE.MathUtils.lerp(_desiredLook.y, 13.88, insideUfoDesktop);
-        _desiredLook.z = THREE.MathUtils.lerp(_desiredLook.z, -23.6, insideUfoDesktop);
+      if (insideUfo > 0) {
+        _desiredPos.x = THREE.MathUtils.lerp(_desiredPos.x, 0, insideUfo);
+        _desiredPos.y = THREE.MathUtils.lerp(_desiredPos.y, 13.88, insideUfo);
+        _desiredPos.z = THREE.MathUtils.lerp(_desiredPos.z, mobileEntry ? -16.6 : -15.4, insideUfo);
+        _desiredLook.x = THREE.MathUtils.lerp(_desiredLook.x, 0, insideUfo);
+        _desiredLook.y = THREE.MathUtils.lerp(_desiredLook.y, 13.88, insideUfo);
+        _desiredLook.z = THREE.MathUtils.lerp(_desiredLook.z, -23.6, insideUfo);
+      }
+
+      // Pass below the near lip (z = -10.58, y = 9.15) before rising into the well.
+      if (mobileEntry) {
+        const clearance = THREE.MathUtils.smoothstep(-_desiredPos.z, 11, 16.6);
+        _desiredPos.y = Math.min(_desiredPos.y, 8.3 + clearance * 5.58);
       }
 
       _smoothedPos.lerp(_desiredPos, reducedMotionRef.current ? 1 : 1 - Math.exp(-9 * delta));
@@ -529,8 +540,10 @@ export function TechnoraScene({
         camera.updateProjectionMatrix();
       }
 
-      world.update(elapsed, effectiveScroll, historyIndexRef.current, isPortrait);
+      world.update(elapsed, effectiveScroll, historyIndexRef.current, mobileEntry);
       renderer.render(scene, camera);
+      if (!hasRendered) onReady?.();
+      hasRendered = true;
 
       if (isSoftwareGl) {
         afterDraw(tick);
@@ -539,7 +552,9 @@ export function TechnoraScene({
       }
     }
 
-    tick();
+    // Let the browser paint the loader while the GPU prepares the first frame.
+    world.update(0, smoothedScroll, historyIndexRef.current, width < 640 || camera.aspect < 1);
+    renderer.compileAsync(scene, camera).then(tick, tick);
 
     return () => {
       disposed = true;
@@ -562,7 +577,7 @@ export function TechnoraScene({
         mount.removeChild(renderer.domElement);
       }
     };
-  }, [scrollProgressRef, historyIndexRef]);
+  }, [scrollProgressRef, historyIndexRef, onReady]);
 
   return (
     <div

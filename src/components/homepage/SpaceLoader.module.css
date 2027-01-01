@@ -1,0 +1,104 @@
+.loader {
+  /* Normalized timeline driven by SpaceLoader's frame callback. */
+  --duration: 1s;
+  background-image: radial-gradient(ellipse at 50% 44%, #23103980, transparent 66%);
+}
+
+.loader h1 {
+  font-size: clamp(18px, 6.8vw, 72px);
+  white-space: nowrap;
+}
+
+.marker {
+  animation: travel var(--duration) linear both;
+}
+
+@keyframes travel {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+.progress {
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+.ufo {
+  animation: flight var(--duration) ease-in-out both;
+}
+
+.beam {
+  background: linear-gradient(180deg, #cbf8386b, #9e7bff47 52%, #17003a1f);
+  animation: sweep var(--duration) ease-in-out both, illuminate var(--duration) linear both;
+}
+
+/* Keep the cone's tip just below the UFO throughout the sweep. */
+@keyframes flight {
+  0% {
+    transform: translate3d(50vw, 110dvh, 0) translate(-50%, -50%) rotate(-10deg);
+    animation-timing-function: ease-out;
+  }
+  22% { transform: translate3d(50vw, 32dvh, 0) translate(-50%, -50%) rotate(0deg); }
+  36% { transform: translate3d(68vw, 30dvh, 0) translate(-50%, -50%) rotate(-7deg); }
+  64% { transform: translate3d(32vw, 34dvh, 0) translate(-50%, -50%) rotate(7deg); }
+  78% { transform: translate3d(50vw, 32dvh, 0) translate(-50%, -50%) rotate(0deg); }
+  100% { transform: translate3d(94vw, -14dvh, 0) translate(-50%, -50%) rotate(16deg); }
+}
+
+@keyframes sweep {
+  0%, 22%, 78%, 100% { clip-path: polygon(50% calc(32% + 21px), 74% 94%, 26% 94%); }
+  36% { clip-path: polygon(68% calc(30% + 21px), 102% 94%, 54% 94%); }
+  64% { clip-path: polygon(32% calc(34% + 21px), 46% 94%, -2% 94%); }
+}
+
+@keyframes illuminate {
+  0%, 22%, 78%, 100% { opacity: 0; }
+  29%, 68% { opacity: 1; }
+}
+
+.reveal {
+  animation: reveal var(--duration) ease-out both;
+}
+
+.loader :is(.marker, .ufo, .beam, .reveal) {
+  animation-play-state: paused;
+}
+
+@keyframes reveal {
+  0%, 66% { opacity: 0; }
+  82%, 100% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ufo, .beam, .marker { display: none; }
+  .reveal { animation: none; }
+}
+
+@media (max-width: 639px) {
+  .loader h1 {
+    font-size: clamp(18px, 8.4vw, 42px);
+    letter-spacing: .08em;
+  }
+
+  /* Keep the emitter and cone aligned within a phone viewport. */
+  .ufo { animation-name: flight-mobile; }
+  .beam { animation-name: sweep-mobile, illuminate; }
+}
+
+@keyframes flight-mobile {
+  0% {
+    transform: translate3d(50vw, 110dvh, 0) translate(-50%, -50%) rotate(-7deg);
+    animation-timing-function: ease-out;
+  }
+  22% { transform: translate3d(50vw, 32dvh, 0) translate(-50%, -50%) rotate(0deg); }
+  36% { transform: translate3d(58vw, 30dvh, 0) translate(-50%, -50%) rotate(-4deg); }
+  64% { transform: translate3d(42vw, 34dvh, 0) translate(-50%, -50%) rotate(4deg); }
+  78% { transform: translate3d(50vw, 32dvh, 0) translate(-50%, -50%) rotate(0deg); }
+  100% { transform: translate3d(92vw, -14dvh, 0) translate(-50%, -50%) rotate(10deg); }
+}
+
+@keyframes sweep-mobile {
+  0%, 22%, 78%, 100% { clip-path: polygon(50% calc(32% + 21px), 74% 94%, 26% 94%); }
+  36% { clip-path: polygon(58% calc(30% + 21px), 88% 94%, 28% 94%); }
+  64% { clip-path: polygon(42% calc(34% + 21px), 72% 94%, 12% 94%); }
+}

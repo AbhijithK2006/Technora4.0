@@ -2,6 +2,7 @@
 
 export interface CardPalette {
   accent: string;
+  ink: string;
   secondary: string;
   bgTop: string;
   bgBottom: string;
@@ -10,42 +11,45 @@ export interface CardPalette {
 
 export function getEventPalette(title: string, category?: string): CardPalette {
   if (
-    category === '01 · TECHNICAL COMPETITIONS' ||
-    ['HACKATHON', 'PAPER PRESENTATION', 'PROMPT CHALLENGE', 'QUIZ', 'TREASURE HUNT', 'ESCAPE ROOM'].includes(
+    category?.startsWith('01') ||
+    ['HACKATHON', 'PAPER PRESENTATION', 'PROMPT CHALLENGE', 'QUIZ'].includes(
       title
     )
   ) {
-    // 01 · Technical Competitions — Unified Neon Lime
+    // Technical competitions share one dark teal palette.
     return {
-      accent: '#cbf838',
-      secondary: '#9e7bff',
-      bgTop: '#1d3607',
-      bgBottom: '#13062c',
-      shadow: 'rgba(203, 248, 56, 0.28)',
+      accent: '#67f4de',
+      ink: '#022d36',
+      secondary: '#b8fff1',
+      bgTop: '#022d36',
+      bgBottom: '#022d36',
+      shadow: 'rgba(103, 244, 222, 0.22)',
     };
   }
 
   if (
-    category === '02 · GAMING ARENA' ||
-    ['MINI MILITIA', 'eFOOTBALL', 'PUBG', 'GAME CENTER'].includes(title)
+    category?.startsWith('02') ||
+    ['TREASURE HUNT', 'ESCAPE ROOM', 'MINI MILITIA', 'eFOOTBALL', 'PUBG', 'GAME CENTER'].includes(title)
   ) {
-    // 02 · Gaming Arena — Unified Electric Cyan
+    // Gaming cards share the crimson and ember palette from the Treasure Hunt art.
     return {
-      accent: '#38bdf8',
-      secondary: '#818cf8',
-      bgTop: '#0c4a6e',
-      bgBottom: '#150833',
-      shadow: 'rgba(56, 189, 248, 0.28)',
+      accent: '#ff4b35',
+      ink: '#28070d',
+      secondary: '#ffad3d',
+      bgTop: '#26050c',
+      bgBottom: '#26050c',
+      shadow: 'rgba(255, 75, 53, 0.28)',
     };
   }
 
-  // 03 · Create, Learn & Explore — Unified Cosmic Magenta/Violet
+  // Create, learn and explore cards share the green swatch palette.
   return {
-    accent: '#f472b6',
-    secondary: '#a855f7',
-    bgTop: '#581c87',
-    bgBottom: '#16052e',
-    shadow: 'rgba(244, 114, 182, 0.28)',
+    accent: '#8bd12f',
+    ink: '#142307',
+    secondary: '#c6f57a',
+    bgTop: '#243b0b',
+    bgBottom: '#142307',
+    shadow: 'rgba(139, 209, 47, 0.28)',
   };
 }
 
@@ -68,6 +72,15 @@ const EVENT_PHOTOS: Record<string, string> = {
   'CULTURAL & CLOSING': '/images/events/cultural-closing.jpg',
 };
 
+const RIGHT_ALIGNED_PHOTOS = new Set([
+  'SPOT VIDEO & VIDEOGRAPHY',
+  'QUANTUM COMPUTING',
+  'AI DIGITAL MARKETING',
+  'STOCK MARKET & TRADING',
+  'TECH STALLS & EXPO',
+  'CULTURAL & CLOSING',
+]);
+
 /**
  * Colorful retro-comic / sci-fi trading-card illustrations for all 16 Technora 4.0 events.
  */
@@ -80,6 +93,7 @@ export function EventArtwork({ title }: { title: string }) {
         src={photoSrc}
         alt={title}
         className="h-full w-full object-cover object-center"
+        style={{ objectPosition: RIGHT_ALIGNED_PHOTOS.has(title) ? 'left center' : 'center center' }}
         loading="lazy"
       />
     );

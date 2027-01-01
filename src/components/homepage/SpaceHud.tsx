@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState } from 'react';
+import { useRef, useState } from 'react';
+import { ArrowUpRight, CalendarDays, ChevronDown, Handshake, History, House, Mail, X } from 'lucide-react';
+import styles from './SpaceHud.module.css';
 import Link from 'next/link';
 import { TechnoraPixelMascot } from './TechnoraIcons';
 
@@ -26,6 +28,10 @@ interface SpaceHudProps {
 
 const RULER_TICKS = 25;
 
+const sectionIcons = {
+  HOME: House, HISTORY: History, EVENTS: CalendarDays, SPONSORSHIP: Handshake, CONTACT: Mail,
+};
+
 export function SpaceHud({
   activeSection,
   scrollProgress,
@@ -34,6 +40,7 @@ export function SpaceHud({
   onNavigate,
 }: SpaceHudProps) {
   const [navOpen, setNavOpen] = useState(false);
+  const menu = useRef<HTMLDialogElement>(null);
   const currentSector = TECHNORA_SECTIONS[activeSection] || TECHNORA_SECTIONS[0];
   const clamped = Math.min(1, Math.max(0, scrollProgress));
   const altitudeKm = Math.max(0, Math.round((1 - clamped) * 420));
@@ -44,192 +51,92 @@ export function SpaceHud({
     : clamped >= 0.72
       ? 'HISTORY'
       : 'HOME';
+  const SectionIcon = sectionIcons[currentPageLabel as keyof typeof sectionIcons];
 
   return (
     <>
-      {/* Top-Center Space Orbital HUD Banner with Technora Logo & Toggleable Navbar */}
-      <div
-        aria-label="TECHNORA 4.0 Space HUD Header"
-        className="fixed top-2.5 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center pointer-events-none select-text w-[min(94vw,680px)]"
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={navOpen}
+        aria-controls="flight-menu"
+        aria-label={`Open navigation menu, current section ${currentPageLabel}`}
+        className={styles.trigger}
+        onClick={() => {
+          menu.current?.showModal();
+          setNavOpen(true);
+        }}
       >
-        <div className="relative flex w-full items-center justify-center">
-          <svg
-            viewBox="0 0 680 58"
-            fill="none"
-            className="w-full h-auto aspect-[680/58] drop-shadow-[0_0_14px_rgba(92,56,143,0.5)]"
-            aria-hidden="true"
-          >
-            {/* Outer orbital trajectory arc */}
-            <path
-              d="M 28 24 Q 340 4 652 24"
-              stroke="#5c388f"
-              strokeOpacity="0.65"
-              strokeWidth="1"
-              strokeDasharray="4 4"
-              fill="none"
-            />
-
-            {/* Left spacecraft wing / star-chart bar */}
-            <polygon
-              points="18,20 226,20 246,34 218,34 202,28 14,28 8,24"
-              fill="#17003a"
-              fillOpacity="0.92"
-            />
-            <polyline
-              points="216,30 14,30 6,24 16,18 228,18 246,30"
-              stroke="#5c388f"
-              strokeWidth="1.5"
-              fill="none"
-            />
-            {/* Left orbital telemetry ticks & planet node */}
-            <circle cx="24" cy="24" r="3.5" fill="#17003a" stroke="#cbf838" strokeWidth="1.3" />
-            <circle cx="24" cy="24" r="1.2" fill="#cbf838" />
-            <line x1="48" y1="24" x2="112" y2="24" stroke="#5c388f" strokeWidth="1" strokeDasharray="2 3" />
-            <circle cx="132" cy="24" r="1.5" fill="#cbf838" fillOpacity="0.85" />
-            <circle cx="152" cy="22" r="1" fill="#ffffff" fillOpacity="0.7" />
-            <polyline
-              points="190,37 228,37 242,45"
-              stroke="#cbf838"
-              strokeWidth="1.4"
-              fill="none"
-            />
-
-            {/* Right spacecraft wing / star-chart bar */}
-            <polygon
-              points="662,20 454,20 434,34 462,34 478,28 666,28 672,24"
-              fill="#17003a"
-              fillOpacity="0.92"
-            />
-            <polyline
-              points="464,30 666,30 674,24 664,18 452,18 434,30"
-              stroke="#5c388f"
-              strokeWidth="1.5"
-              fill="none"
-            />
-            {/* Right orbital telemetry ticks & planet node */}
-            <circle cx="656" cy="24" r="3.5" fill="#17003a" stroke="#cbf838" strokeWidth="1.3" />
-            <circle cx="656" cy="24" r="1.2" fill="#cbf838" />
-            <line x1="568" y1="24" x2="632" y2="24" stroke="#5c388f" strokeWidth="1" strokeDasharray="2 3" />
-            <circle cx="548" cy="24" r="1.5" fill="#cbf838" fillOpacity="0.85" />
-            <circle cx="528" cy="22" r="1" fill="#ffffff" fillOpacity="0.7" />
-            <polyline
-              points="490,37 452,37 438,45"
-              stroke="#cbf838"
-              strokeWidth="1.4"
-              fill="none"
-            />
-
-            {/* Center Orbital Core / Planetary Crest */}
-            <polygon
-              points="244,29 266,9 414,9 436,29 414,47 266,47"
-              fill="#17003a"
-              stroke="#cbf838"
-              strokeWidth="1.6"
-            />
-            {/* Tilted planetary ring around center core */}
-            <ellipse
-              cx="340"
-              cy="28"
-              rx="66"
-              ry="14"
-              transform="rotate(-8 340 28)"
-              stroke="#5c388f"
-              strokeWidth="1.2"
-              strokeDasharray="6 3"
-              fill="none"
-            />
-            {/* Subtle star sparkles inside core */}
-            <circle cx="282" cy="20" r="1.1" fill="#cbf838" fillOpacity="0.8" />
-            <circle cx="398" cy="36" r="1.1" fill="#cbf838" fillOpacity="0.8" />
-            <circle cx="392" cy="18" r="0.9" fill="#ffffff" fillOpacity="0.75" />
-            <circle cx="288" cy="37" r="0.9" fill="#ffffff" fillOpacity="0.75" />
+        <span className={styles.rail} aria-hidden="true"><i /></span>
+        <span className={styles.core} data-section={currentPageLabel}>
+          <svg className={styles.frame} viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M34 1H266Q276 1 282 8L297 25Q301 30 297 35L282 52Q276 59 266 59H34Q24 59 18 52L3 35Q-1 30 3 25L18 8Q24 1 34 1Z"
+              fill="#0b0519" fillOpacity=".93" stroke="#8051cb" strokeWidth="1.8" />
+            <path d="M15 12L3 26Q0 30 3 34L10 42M291 19L297 26Q300 30 297 34L285 48"
+              stroke="#dcff41" strokeWidth="2.6" fill="none" />
           </svg>
+          <span className={styles.coreContent}>
+            <SectionIcon className={styles.sectionIcon} strokeWidth={1.5} aria-hidden="true" />
+            {currentPageLabel === 'HISTORY' ? (
+              <span className={styles.coreLabel}>
+                <span className="sm:hidden">ENTRY</span>
+                <span className="hidden sm:inline">HISTORY</span>
+              </span>
+            ) : <span className={styles.coreLabel}>{currentPageLabel}</span>}
+          </span>
+        </span>
+        <span className={styles.rail} aria-hidden="true"><i /></span>
+        <ChevronDown className={styles.chevron} aria-hidden="true" />
+      </button>
 
-          {/* Clickable Center Hexagonal Core: Mascot Left · Current Page · Mascot Right */}
-          <button
-            type="button"
-            onClick={() => setNavOpen((v) => !v)}
-            aria-expanded={navOpen}
-            aria-label="Toggle navigation menu"
-            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex h-10 w-44 sm:w-48 items-center justify-center gap-1.5 sm:gap-2 pointer-events-auto cursor-pointer focus:outline-none group"
-          >
-            <TechnoraPixelMascot className="w-4 h-3 sm:w-4 sm:h-3 text-white shrink-0 transition-transform duration-150 group-hover:scale-110" />
-            <span className="font-pixel text-xs sm:text-sm tracking-[0.1em] text-[#cbf838] uppercase leading-none whitespace-nowrap">
-              {currentPageLabel}
+      <dialog
+        ref={menu}
+        id="flight-menu"
+        className={styles.menu}
+        aria-label="TECHNORA navigation"
+        onClose={() => setNavOpen(false)}
+      >
+        <div className={styles.deck}>
+          <header className="flex items-center justify-between gap-3">
+            <span className="font-pixel text-lg tracking-widest sm:text-2xl">
+              TECHNORA <span className="text-[#cbf838]">4.0</span>
             </span>
-            <TechnoraPixelMascot className="w-4 h-3 sm:w-4 sm:h-3 text-white shrink-0 transition-transform duration-150 group-hover:scale-110" />
-          </button>
+            <button type="button" className={styles.close} onClick={() => menu.current?.close()}>
+              CLOSE <X size={18} aria-hidden="true" />
+            </button>
+          </header>
+          <div className={styles.content}>
+            <div className={styles.orbit} aria-hidden="true">
+              <TechnoraPixelMascot className="w-[38%] text-[#cbf838]" />
+            </div>
+            <nav aria-label="Primary navigation" className={styles.links}>
+              {['Home', 'Events', 'Sponsorship', 'Contact'].map((label, index) => {
+                const id = label.toLowerCase();
+                const current = inNormalSite ? index === planetChapter + 1 : index === 0;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-current={current ? 'location' : undefined}
+                    onClick={() => {
+                      menu.current?.close();
+                      onNavigate?.(id);
+                    }}
+                  >
+                    <small>0{index + 1}</small>
+                    {label}
+                    <ArrowUpRight aria-hidden="true" />
+                  </button>
+                );
+              })}
+              <Link href="/register" onClick={() => menu.current?.close()}>
+                REGISTER NOW <ArrowUpRight size={20} aria-hidden="true" />
+              </Link>
+            </nav>
+          </div>
         </div>
-
-        {/* Clickable downward chevron accent */}
-        <button
-          type="button"
-          onClick={() => setNavOpen((v) => !v)}
-          aria-expanded={navOpen}
-          aria-label="Toggle navigation menu"
-          className="-mt-1 flex h-4 w-8 items-center justify-center pointer-events-auto cursor-pointer focus:outline-none"
-        >
-          <svg
-            viewBox="0 0 16 10"
-            className={`h-2.5 w-3.5 text-[#cbf838]/90 transition-transform duration-200 ${
-              navOpen ? 'rotate-180' : ''
-            }`}
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M2 2L8 8L14 2"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="square"
-            />
-          </svg>
-        </button>
-
-        {/* Expandable Navbar Drawer (Vertical Downwards) */}
-        {navOpen && onNavigate && (
-          <nav
-            aria-label="Primary Navigation"
-            className="mt-1.5 flex w-[min(86vw,250px)] flex-col items-stretch gap-1.5 border border-[#cbf838]/70 bg-[#17003a]/95 p-2 shadow-[0_0_24px_rgba(92,56,143,0.65)] pointer-events-auto"
-          >
-            {[
-              { id: 'home', label: 'HOME', idx: -1 },
-              { id: 'events', label: 'EVENTS', idx: 0 },
-              { id: 'sponsorship', label: 'SPONSORSHIP', idx: 1 },
-              { id: 'contact', label: 'CONTACT', idx: 2 },
-            ].map((item) => {
-              const active =
-                item.idx === -1 ? !inNormalSite : inNormalSite && planetChapter === item.idx;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onNavigate(item.id);
-                    setNavOpen(false);
-                  }}
-                  className={`w-full px-3 py-1.5 text-center text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap ${
-                    active
-                      ? 'bg-[#cbf838] text-[#17003a]'
-                      : 'border border-[#5c388f]/70 bg-[#0d0321]/85 text-white/85 hover:border-[#cbf838] hover:text-[#cbf838]'
-                  }`}
-                  style={{ fontFamily: 'var(--font-secondary)' }}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-            <Link
-              href="/register"
-              onClick={() => setNavOpen(false)}
-              className="sm:hidden w-full border border-[#cbf838] bg-[#cbf838] px-3 py-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-[#17003a] hover:bg-white transition-colors whitespace-nowrap"
-              style={{ fontFamily: 'var(--font-pixel)' }}
-            >
-              REGISTER NOW
-            </Link>
-          </nav>
-        )}
-      </div>
+        <div className={styles.hatch} aria-hidden="true" />
+      </dialog>
 
       {/* Extreme Top-Right Neon Cyber-HUD "REGISTER NOW" Button (Desktop / Tablet) */}
       <Link

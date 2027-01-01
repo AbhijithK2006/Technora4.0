@@ -36,7 +36,7 @@ export function HomeSections({
 
   const showHistoryControls = scrollProgress >= 0.58 && !inNormalSite;
   const handleNavigateSponsorship = React.useCallback(
-    () => onNavigate('sponsorship'),
+    () => onNavigate('nawaf-stage'),
     [onNavigate]
   );
 
@@ -47,7 +47,7 @@ export function HomeSections({
       {/* =================================================================== */}
       <section
         id="home"
-        className="relative min-h-[100svh] flex flex-col justify-between px-6 pt-6 pb-8 max-w-[1280px] mx-auto"
+      className="relative min-h-[100svh] flex flex-col justify-between px-6 pt-6 pb-8 max-w-[1280px] mx-auto"
       >
         {/* Extreme Top-Left Hero Tagline (Centered on mobile, top-left on desktop) */}
         <div
@@ -65,10 +65,9 @@ export function HomeSections({
             A NEW ERA OF TECH &amp; PLAY
           </p>
           <h2
-            className="mt-1 sm:mt-1.5 text-3xl sm:text-4xl md:text-5xl font-bold uppercase tracking-[0.06em] leading-none text-white"
+            className="mt-1 sm:mt-1.5 text-3xl sm:text-4xl md:text-5xl font-bold uppercase tracking-[0.06em] leading-none text-white sm:[text-shadow:0_0_18px_rgba(255,255,255,0.35)]"
             style={{
               fontFamily: 'var(--font-pixel)',
-              textShadow: '0 0 18px rgba(255, 255, 255, 0.35)',
             }}
           >
             TECHNORA 4.0
@@ -83,7 +82,7 @@ export function HomeSections({
           </p>
 
           {/* Mark The Dates Cyber-Pixel Pill */}
-          <div className="relative mt-3 sm:mt-4 inline-flex items-center gap-2.5 sm:gap-3.5 border border-[#5c388f] bg-[#17003a]/85 px-3 py-2 sm:px-4 sm:py-2.5 shadow-[0_0_20px_rgba(92,56,143,0.35)]">
+          <div className="relative mt-3 sm:mt-4 inline-flex items-center gap-2.5 sm:gap-3.5 border border-[#5c388f] bg-[#17003a] sm:bg-[#17003a]/85 px-3 py-2 sm:px-4 sm:py-2.5 sm:shadow-[0_0_20px_rgba(92,56,143,0.35)]">
             {/* Left & Right Lime Pixel Brackets */}
             <span
               aria-hidden="true"
@@ -143,14 +142,14 @@ export function HomeSections({
           <div className="sm:hidden mt-3 grid grid-cols-2 gap-2.5 w-full max-w-[260px]">
             <Link
               href="/register"
-              className="inline-flex items-center justify-center rounded-md border border-[#cbf838] bg-[#cbf838] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#17003a] shadow-[0_0_14px_rgba(203,248,56,0.45)] active:scale-95 transition-transform whitespace-nowrap"
+              className="inline-flex items-center justify-center rounded-md border border-[#cbf838] bg-[#cbf838] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#17003a] active:scale-95 transition-transform whitespace-nowrap"
               style={{ fontFamily: 'var(--font-secondary)' }}
             >
               REGISTER NOW
             </Link>
             <Link
               href="/game"
-              className="inline-flex items-center justify-center gap-1 rounded-md border border-[#cbf838] bg-[#17003a]/95 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#cbf838] shadow-[0_0_14px_rgba(203,248,56,0.3)] active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1 rounded-md border border-[#cbf838] bg-[#17003a] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#cbf838] active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
               style={{ fontFamily: 'var(--font-secondary)' }}
             >
               <Gamepad2 className="h-3.5 w-3.5 text-[#cbf838]" />
@@ -203,7 +202,7 @@ export function HomeSections({
       {/* =================================================================== */}
       {/* 209 KM UFO CHAMBER — Scroll window for 3D History attached to UFO   */}
       {/* =================================================================== */}
-      <div id="history" className="h-0 sm:h-[20svh] w-full" aria-hidden="true">
+      <div id="history" className="h-[50svh] sm:h-[20svh] w-full" aria-hidden="true">
         {showHistoryControls && (
           <>
 
@@ -265,6 +264,7 @@ export function HomeSections({
         {/* Normal Scrolling Website Surface: 3D Block Planets + Foreground Contents + Footer */}
         <div className="bg-[#060111] text-white">
           <SpacePlanetsSection
+            active={inNormalSite}
             onChapterChange={onPlanetChapterChange}
             eventsUnlocked={eventsUnlocked}
             onNavigateSponsorship={handleNavigateSponsorship}

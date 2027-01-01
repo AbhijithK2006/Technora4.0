@@ -20,6 +20,7 @@ const CATEGORIES = [
 
 export function RegisterDirectoryView() {
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [categoryOpen, setCategoryOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [detailsEvent, setDetailsEvent] = useState<EventDirectoryItem | null>(null);
   const [modalInitialTab, setModalInitialTab] = useState<'guidelines' | 'register'>('guidelines');
@@ -276,20 +277,49 @@ export function RegisterDirectoryView() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="relative flex-1 sm:w-52 sm:flex-none">
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
+            <div
+              className="relative flex-1 sm:w-52 sm:flex-none"
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setCategoryOpen(false);
+              }}
+            >
+              <button
+                type="button"
                 aria-label="Filter by category"
-                className="h-11 w-full appearance-none border border-[#5c388f] bg-[#0c0420]/90 pl-3.5 pr-9 text-xs sm:text-sm font-semibold text-white focus:border-[#cbf838] focus:outline-none cursor-pointer transition-colors"
+                aria-haspopup="listbox"
+                aria-expanded={categoryOpen}
+                onClick={() => setCategoryOpen((open) => !open)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setCategoryOpen(false);
+                }}
+                className="flex h-11 w-full items-center justify-between border border-[#8051cb] bg-[#100523] px-3.5 text-xs font-semibold text-white shadow-[inset_0_0_16px_rgba(92,56,143,0.18)] transition-colors hover:border-[#cbf838] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#cbf838] sm:text-sm"
               >
-                {CATEGORIES.map((cat) => (
-                  <option key={cat.value} value={cat.value} className="bg-[#0d0220] text-white">
-                    {cat.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#cbf838]" />
+                <span>{CATEGORIES.find((cat) => cat.value === selectedCategory)?.label}</span>
+                <ChevronDown className={`h-4 w-4 text-[#cbf838] transition-transform ${categoryOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {categoryOpen && (
+                <div role="listbox" aria-label="Event category" className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 overflow-hidden border border-[#8051cb] bg-[#100523] shadow-[0_12px_35px_rgba(0,0,0,0.65)]">
+                  {CATEGORIES.map((cat) => {
+                    const selected = cat.value === selectedCategory;
+                    return (
+                      <button
+                        key={cat.value}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => {
+                          setSelectedCategory(cat.value);
+                          setCategoryOpen(false);
+                        }}
+                        className={`flex min-h-11 w-full items-center justify-between border-b border-[#5c388f]/65 px-3.5 text-left text-xs transition-colors last:border-b-0 sm:text-sm ${selected ? 'bg-[#32165a] text-[#cbf838]' : 'text-white/85 hover:bg-[#21103d] hover:text-white'}`}
+                      >
+                        <span>{cat.label}</span>
+                        <span aria-hidden="true" className={`ml-3 h-3.5 w-3.5 shrink-0 rounded-full border ${selected ? 'border-[#cbf838] bg-[#cbf838] shadow-[inset_0_0_0_3px_#32165a]' : 'border-white/55'}`} />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <span className="shrink-0 font-mono-tabular text-[11px] font-bold uppercase tracking-[0.2em] text-white/65">

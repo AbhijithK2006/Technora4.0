@@ -6,7 +6,7 @@
   --technora-purple-dark: #17003a;
   --technora-white: #ffffff;
   --technora-lime: #cbf838;
-  --font-pixel: "Error State Rounded", var(--font-pixel-fallback), monospace;
+  --font-pixel: var(--font-pixel-fallback), monospace;
   --font-secondary: var(--font-google-sans), "Google Sans", sans-serif;
 }
 

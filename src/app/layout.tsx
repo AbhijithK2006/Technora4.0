@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { Google_Sans, Pixelify_Sans } from "next/font/google";
+import localFont from "next/font/local";
+import { Google_Sans } from "next/font/google";
 import "./globals.css";
 
-const pixelFont = Pixelify_Sans({
+const pixelFont = localFont({
+  src: "../../public/fonts/pixelify-sans-open-c.woff2",
   variable: "--font-pixel-fallback",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
+  display: "swap",
 });
 
 const googleSans = Google_Sans({

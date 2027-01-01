@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { ProceduralTextureSet } from './proceduralTextures';
+import { notifyHistoryCardCanvasUpdated, registerHistoryCardCanvas } from './historyCardCanvasStore';
 
 export interface UfoSceneRig {
   ufoGroup: THREE.Group;
@@ -343,7 +344,9 @@ export function buildTechnoraSpaceWorld(
         cctx.stroke();
       }
 
-      const primaryFont = '"Error State Rounded", "Pixelify Sans", monospace';
+      const primaryFont = getComputedStyle(document.documentElement)
+        .getPropertyValue('--font-pixel')
+        .trim() || 'monospace';
       const secondaryFont = '"Menlo-Bold", Menlo, Consolas, monospace';
 
       const drawWrapLeft = (
@@ -351,41 +354,61 @@ export function buildTechnoraSpaceWorld(
         lx: number,
         sy: number,
         maxW: number,
-        lineH: number
+        lineH: number,
+        bottom: number
       ) => {
-        const words = text.split(' ');
-        const lines: string[][] = [];
-        let cur: string[] = [];
-        for (let w = 0; w < words.length; w++) {
-          const candidate = [...cur, words[w]].join(' ');
-          if (cur.length > 0 && cctx.measureText(candidate).width > maxW) {
-            lines.push(cur);
-            cur = [words[w]];
-          } else {
-            cur.push(words[w]);
+        // Choose breaks across the whole paragraph, including existing hyphens.
+        const parts = text.match(/[^\s-]+(?:-|\s+|$)/g) ?? [];
+        const space = cctx.measureText(' ').width;
+        const cost = new Array<number>(parts.length + 1).fill(Infinity);
+        const next = new Array<number>(parts.length);
+        cost[parts.length] = 0;
+        for (let i = parts.length - 1; i >= 0; i--) {
+          let line = '';
+          next[i] = i + 1;
+          for (let j = i; j < parts.length; j++) {
+            line += parts[j];
+            const content = line.trimEnd();
+            const remaining = maxW - cctx.measureText(content).width;
+            if (remaining < 0 && j > i) break;
+            const gaps = content.split(' ').length - 1;
+            const last = j === parts.length - 1;
+            const penalty = last
+              ? Math.max(0, remaining - maxW * 0.65) ** 2
+              : remaining ** 2 / Math.max(1, gaps);
+            const score = penalty + cost[j + 1];
+            if (score < cost[i]) {
+              cost[i] = score;
+              next[i] = j + 1;
+            }
           }
         }
-        if (cur.length > 0) lines.push(cur);
 
+        const lines: string[] = [];
+        for (let i = 0; i < parts.length; i = next[i]) {
+          lines.push(parts.slice(i, next[i]).join('').trimEnd());
+        }
+        const spacing = Math.min(lineH, (bottom - sy) / lines.length);
         let y = sy;
         cctx.textAlign = 'left';
         cctx.textBaseline = 'top';
         for (let li = 0; li < lines.length; li++) {
-          const lw = lines[li];
+          const lw = lines[li].split(' ');
           const isLast = li === lines.length - 1;
           if (isLast || lw.length <= 1) {
             cctx.fillText(lw.join(' '), lx, y);
           } else {
             let wordsW = 0;
             for (const word of lw) wordsW += cctx.measureText(word).width;
-            const spaceGap = (maxW - wordsW) / (lw.length - 1);
+            // Leave a short line slightly ragged instead of opening large gaps.
+            const spaceGap = Math.min(space * 1.65, (maxW - wordsW) / (lw.length - 1));
             let xPos = lx;
             for (const word of lw) {
               cctx.fillText(word, xPos, y);
               xPos += cctx.measureText(word).width + spaceGap;
             }
           }
-          y += lineH;
+          y += spacing;
         }
         return y;
       };
@@ -445,7 +468,8 @@ export function buildTechnoraSpaceWorld(
           22,
           44,
           198,
-          17
+          17,
+          170
         );
         cctx.font = `bold 11.5px ${primaryFont}`;
         cctx.fillStyle = '#cbf838';
@@ -464,7 +488,8 @@ export function buildTechnoraSpaceWorld(
           22,
           266,
           198,
-          17
+          17,
+          394
         );
         cctx.font = `bold 11.5px ${primaryFont}`;
         cctx.fillStyle = '#cbf838';
@@ -490,11 +515,12 @@ export function buildTechnoraSpaceWorld(
         cctx.font = `bold 13.5px ${secondaryFont}`;
         cctx.fillStyle = '#ffffff';
         drawWrapLeft(
-          'Where the pixel meets the future. Two departments, three programmes, one national-level stage to learn, compete, collaborate & connect.',
+          'TECHNORA 4.0 is a national-level technology fest organized by the Departments of BCA, Computer Science, and AI at SAFI Institute of Advanced Study (SIAS), Vazhayur.',
           258,
           216,
           204,
-          20
+          20,
+          364
         );
 
         // Compact Event Dates box (centered in column, clear of corner brackets)
@@ -564,7 +590,8 @@ export function buildTechnoraSpaceWorld(
           502,
           74,
           194,
-          17.5
+          17.5,
+          190
         );
 
         cctx.font = `bold 16px ${primaryFont}`;
@@ -578,7 +605,8 @@ export function buildTechnoraSpaceWorld(
           502,
           228,
           194,
-          17.5
+          17.5,
+          378
         );
 
         // Clean Instagram logo + technora.fest (no background shade)
@@ -733,6 +761,7 @@ export function buildTechnoraSpaceWorld(
         const lh = 97;
         cctx.drawImage(logoImg, 240 - lw / 2, 72, lw, lh);
         cTex.needsUpdate = true;
+        notifyHistoryCardCanvasUpdated();
       };
       logoImg.src = '/images/technora-3-logo.png';
     } else if (item.logoType === '2.0' && cctx) {
@@ -742,9 +771,11 @@ export function buildTechnoraSpaceWorld(
         const lh = 98;
         cctx.drawImage(logoImg, 240 - lw / 2, 72, lw, lh);
         cTex.needsUpdate = true;
+        notifyHistoryCardCanvasUpdated();
       };
       logoImg.src = '/images/technora-2-logo.png';
     }
+    registerHistoryCardCanvas(i, cCanvas);
     const cMat = track(new THREE.MeshBasicMaterial({ map: cTex }));
 
     const cardHolder = new THREE.Group();
@@ -813,20 +844,10 @@ export function buildTechnoraSpaceWorld(
   ufoGroup.add(finsGroup);
 
   // 1E. 24 Surrounding 3D Technora Pixel Mascot Logos along the circular UFO rim
-  const mascotBitmap = [
-    '..X.....X..',
-    '...X...X...',
-    '..XXXXXXX..',
-    '.XX.XXX.XX.',
-    'XXXXXXXXXXX',
-    'X.XXXXXXX.X',
-    'X.X.....X.X',
-    '...XX.XX...',
-  ];
   const mascotPixels: [number, number][] = [];
-  for (let row = 0; row < mascotBitmap.length; row++) {
-    for (let col = 0; col < mascotBitmap[row].length; col++) {
-      if (mascotBitmap[row][col] === 'X') {
+  for (let row = 0; row < pixelMascotRows.length; row++) {
+    for (let col = 0; col < pixelMascotRows[row].length; col++) {
+      if (pixelMascotRows[row][col] === 'X') {
         mascotPixels.push([col - 5, 3.5 - row]);
       }
     }
@@ -865,6 +886,52 @@ export function buildTechnoraSpaceWorld(
   rimBeacons.instanceMatrix.needsUpdate = true;
   rimBeacons.computeBoundingSphere();
   ufoGroup.add(rimBeacons);
+
+  // The mobile entry shares the rim's voxel mascot and the well's local coordinates.
+  const entry = new THREE.Group();
+  ufoGroup.add(entry);
+  const mascot = track(new THREE.InstancedMesh(beaconGeo, limeGlowMat, mascotPixels.length));
+  const pixelMatrix = new THREE.Matrix4();
+  mascotPixels.forEach(([x, y], index) => {
+    mascot.setMatrixAt(index, pixelMatrix.makeTranslation(x * pxUnit, y * pxUnit, 0));
+  });
+  entry.add(mascot);
+
+  const bandGeo = track(new THREE.CylinderGeometry(7.36, 7.36, 0.88, 96, 1, true));
+  // Reverse U so the text reads correctly from inside the cylinder.
+  const uv = bandGeo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+  const makeBand = (y: number, ink: string, background: string) => {
+    const tile = document.createElement('canvas');
+    tile.width = 512;
+    tile.height = 96;
+    const ctx = tile.getContext('2d')!;
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, 512, 96);
+    ctx.fillStyle = ink;
+    ctx.fillRect(0, 4, 512, 3);
+    ctx.fillRect(0, 89, 512, 3);
+    ctx.fillRect(20, 39, 18, 18);
+    ctx.font = 'bold 60px ' + getComputedStyle(document.documentElement).getPropertyValue('--font-pixel');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('TECHNORA 4.0', 285, 49, 422);
+    const map = track(new THREE.CanvasTexture(tile));
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = THREE.RepeatWrapping;
+    map.repeat.x = 10;
+    const material = track(new THREE.MeshBasicMaterial({ map, side: THREE.BackSide }));
+    const band = new THREE.Mesh(bandGeo, material);
+    band.position.y = y;
+    entry.add(band);
+    return band;
+  };
+  const upperBand = makeBand(2.43, '#17003a', '#cbf838');
+  const lowerBand = makeBand(-2.67, '#cbf838', '#17003a');
+  // Share the two textures and alternate directions on adjacent rows.
+  const topBand = lowerBand.clone();
+  const bottomBand = upperBand.clone();
+  entry.add(topBand, bottomBand);
 
   // 1F. Underside Concentric Tractor Emitter Rings (framing the 7.5-radius docking well)
   const emitterOuterGeo = track(new THREE.TorusGeometry(9.6, 0.28, 16, 72));
@@ -1168,14 +1235,34 @@ export function buildTechnoraSpaceWorld(
     const blinkPhase = Math.floor(elapsed * 5) % 4;
     hullPrimaryMat.emissiveIntensity =
       blinkPhase === 0 ? 2.2 : blinkPhase === 1 ? 0.35 : blinkPhase === 2 ? 1.8 : 0.25;
-    // Keep mobile blue grid well short (1x); expand only on laptop/desktop once inside the chamber
     const wellExpand = isMobileView
-      ? 0
+      ? THREE.MathUtils.smoothstep(scrollProgress, 0.69, 0.76)
       : THREE.MathUtils.smoothstep(scrollProgress, 0.58, 0.68);
-    const wellScaleY = 1 + wellExpand * 2.4;
+    const wellScaleY = 1 + wellExpand * (isMobileView ? 0.65 : 2.4);
     innerWellMesh.scale.y = wellScaleY;
     wellGridTex.repeat.y = 6 * wellScaleY;
     historyCardsGroup.visible = !isMobileView;
+    entry.visible = isMobileView;
+    if (isMobileView) {
+      const outerOffset = 3.55 + wellExpand * 0.95;
+      topBand.position.y = -0.12 + outerOffset;
+      bottomBand.position.y = -0.12 - outerOffset;
+      topBand.rotation.y = elapsed * 0.23 + Math.PI / 10;
+      upperBand.rotation.y = -elapsed * 0.17;
+      lowerBand.rotation.y = elapsed * 0.17;
+      bottomBand.rotation.y = -elapsed * 0.23 + Math.PI / 10;
+
+      // Sweep across the chamber, banking into each turn and drifting in depth.
+      const flight = elapsed * 1.65 + 0.35 * Math.sin(elapsed * 0.91);
+      mascot.position.set(
+        Math.sin(flight) * 1.12,
+        Math.sin(elapsed * 2.35) * 0.88 - 0.12,
+        -5.4 + Math.sin(elapsed * 1.28) * 0.38
+      );
+      mascot.scale.setScalar(0.8);
+      mascot.rotation.y = Math.cos(flight) * 0.46;
+      mascot.rotation.z = -Math.cos(flight) * 0.22;
+    }
 
     const targetHistoryYaw = historyIndex * ((Math.PI * 2) / historyCards.length);
     let yawDiff = (targetHistoryYaw - currentHistoryYaw) % (Math.PI * 2);
@@ -1209,11 +1296,12 @@ export function buildTechnoraSpaceWorld(
 
     // Floating light-steps subtle levitation (hidden once camera enters UFO chamber)
     const showSteps = scrollProgress < 0.72;
+    const stepDrop = isMobileView ? 5 * THREE.MathUtils.smoothstep(scrollProgress, 0.57, 0.69) : 0;
     for (let i = 0; i < steps.length; i++) {
       const s = steps[i];
       s.group.visible = showSteps;
       if (showSteps) {
-        s.group.position.y = s.baseY + Math.sin(elapsed * 1.8 + s.phase) * 0.14;
+        s.group.position.y = s.baseY - stepDrop + Math.sin(elapsed * 1.8 + s.phase) * 0.14;
       }
     }
 

@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, X } from 'lucide-react';
-import { motion } from 'motion/react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Trophy, Users, X } from 'lucide-react';
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { TechnoraPixelMascot } from './TechnoraIcons';
 import { EventArtwork, getEventPalette } from './EventArtwork';
 
@@ -13,6 +13,8 @@ export interface EventDirectoryItem {
   description: string;
   prizeLabel: string;
   prizeValue: string;
+  firstPrize?: number;
+  secondPrize?: number;
   format: string;
   icon: 'trophy' | 'chest' | 'gamepad' | 'terminal' | 'spark';
   guidelines: string[];
@@ -25,15 +27,17 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     title: 'HACKATHON',
     description:
       'Build practical, innovative solutions under pressure and pitch your working prototype against competing teams.',
-    prizeLabel: '1ST PRIZE',
-    prizeValue: '₹20,000',
+    prizeLabel: 'TOTAL PRIZE POOL',
+    prizeValue: '₹70,000',
+    firstPrize: 50000,
+    secondPrize: 20000,
     format: 'Team',
     icon: 'trophy',
     guidelines: [
       'Teams of 2–4 students from any recognized college; valid college ID card is mandatory.',
       'Problem statements are revealed at kick-off; all code and prototypes must be built during the event.',
       'Participants must bring their own laptops, chargers, and required hardware accessories.',
-      'Judging evaluates innovation, technical execution, usability, and final pitch clarity (2nd Prize: ₹10,000).',
+      'Judging evaluates innovation, technical execution, usability, and final pitch clarity.',
     ],
   },
   {
@@ -42,15 +46,16 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     title: 'PAPER PRESENTATION',
     description:
       'Present original research, technical insights, and structured findings to an evaluation panel.',
-    prizeLabel: '1ST PRIZE',
+    prizeLabel: 'TOTAL PRIZE POOL',
     prizeValue: '₹4,000',
+    firstPrize: 4000,
     format: 'Team / Solo',
     icon: 'terminal',
     guidelines: [
       'Open to solo presenters or teams of up to 2 participants with valid college IDs.',
       'Submit original, plagiarism-free abstracts/papers on emerging tech or AI topics.',
       'Each team gets 8 minutes for presentation followed by 2 minutes of panel Q&A.',
-      'Bring slides in PDF/PPTX format on a USB drive as backup (2nd Prize: ₹2,000).',
+      'Bring slides in PDF/PPTX format on a USB drive as backup.',
     ],
   },
   {
@@ -59,15 +64,17 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     title: 'PROMPT CHALLENGE',
     description:
       'Craft sharp, effective AI prompts to solve creative and technical tasks with speed and accuracy.',
-    prizeLabel: '1ST PRIZE',
+    prizeLabel: 'TOTAL PRIZE POOL',
     prizeValue: '₹1,500',
+    firstPrize: 1000,
+    secondPrize: 500,
     format: 'Solo',
     icon: 'terminal',
     guidelines: [
       'Individual competition; valid student ID is required at check-in.',
       'Tasks cover structured reasoning, code generation, and creative synthesis under time limits.',
       'Only approved AI tools and terminals provided at the arena may be used.',
-      'Scored on output accuracy, prompt efficiency, and completion time (2nd Prize: ₹800).',
+      'Scored on output accuracy, prompt efficiency, and completion time.',
     ],
   },
   {
@@ -76,15 +83,17 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     title: 'QUIZ',
     description:
       'Test your breadth of knowledge across tech, logic, and general trivia in a fast-paced showdown.',
-    prizeLabel: '1ST PRIZE',
-    prizeValue: '₹1,000',
+    prizeLabel: 'TOTAL PRIZE POOL',
+    prizeValue: '₹1,500',
+    firstPrize: 1000,
+    secondPrize: 500,
     format: 'Team',
     icon: 'trophy',
     guidelines: [
       'Teams of 2 participants; cross-department pairs are permitted.',
       'Format includes a written prelims round followed by rapid-fire and buzzer finals.',
       'Mobile phones, smartwatches, and external reference materials are strictly prohibited.',
-      'Quizmaster’s decision is final on all tie-breakers and scoring (2nd Prize: ₹500).',
+      'Quizmaster’s decision is final on all tie-breakers and scoring.',
     ],
   },
   {
@@ -93,8 +102,9 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     title: 'TREASURE HUNT',
     description:
       'Follow clues, solve riddles, and race across campus checkpoints to crack the final mystery first.',
-    prizeLabel: '1ST PRIZE',
+    prizeLabel: 'TOTAL PRIZE POOL',
     prizeValue: '₹10,000',
+    firstPrize: 10000,
     format: 'Squad',
     icon: 'chest',
     guidelines: [
@@ -110,8 +120,9 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     title: 'ESCAPE ROOM',
     description:
       'Collaborate against the clock to decode puzzles, unlock clues, and break out of a themed challenge room.',
-    prizeLabel: '1ST PRIZE',
+    prizeLabel: 'TOTAL PRIZE POOL',
     prizeValue: '₹5,000',
+    firstPrize: 5000,
     format: 'Squad',
     icon: 'chest',
     guidelines: [
@@ -127,15 +138,17 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     title: 'MINI MILITIA',
     description:
       'Jump into high-intensity arena matches and outmaneuver rivals for top-bracket placement.',
-    prizeLabel: '1ST PRIZE',
-    prizeValue: '₹2,000',
+    prizeLabel: 'TOTAL PRIZE POOL',
+    prizeValue: '₹3,000',
+    firstPrize: 2000,
+    secondPrize: 1000,
     format: 'Squad',
     icon: 'gamepad',
     guidelines: [
       'Squad knockout bracket; bring your own fully charged mobile devices.',
       'Standard tournament APK/version provided at the arena; mods or hacks mean instant ban.',
       'Custom room lobby settings and map pools are announced before each round.',
-      'Report to the gaming desk 15 minutes prior to your bracket call (2nd Prize: ₹1,000).',
+      'Report to the gaming desk 15 minutes prior to your bracket call.',
     ],
   },
   {
@@ -144,15 +157,17 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     title: 'eFOOTBALL',
     description:
       'Compete head-to-head on the virtual pitch with tactical play, quick reactions, and match control.',
-    prizeLabel: '1ST PRIZE',
-    prizeValue: '₹1,000',
+    prizeLabel: 'TOTAL PRIZE POOL',
+    prizeValue: '₹1,500',
+    firstPrize: 1000,
+    secondPrize: 500,
     format: 'Solo',
     icon: 'gamepad',
     guidelines: [
       '1v1 knockout tournament; bring your own mobile device with updated eFootball.',
       'Match duration, extra time, and penalty rules follow standard arena brackets.',
       'Stable network/hotspot backup is recommended; disconnects are reviewed by referees.',
-      'Top two finalists win cash prizes (2nd Prize: ₹500).',
+      'Top two finalists win cash prizes.',
     ],
   },
   {
@@ -161,15 +176,17 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     title: 'PUBG',
     description:
       'Drop in, manage resources, and survive to the final circle in squad or solo tournament rounds.',
-    prizeLabel: '1ST PRIZE',
-    prizeValue: '₹1,000',
+    prizeLabel: 'TOTAL PRIZE POOL',
+    prizeValue: '₹1,500',
+    firstPrize: 1000,
+    secondPrize: 500,
     format: 'Squad',
     icon: 'gamepad',
     guidelines: [
       'Mobile-only tournament; emulators, triggers, and third-party plugins are prohibited.',
       'Scoring combines placement points and finish/elimination points across rounds.',
       'Players must join the custom room within 10 minutes of room ID/password release.',
-      'Top squads advance to the final drop (2nd Prize: ₹500).',
+      'Top squads advance to the final drop.',
     ],
   },
   {
@@ -195,15 +212,17 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     title: 'SPOT VIDEO & VIDEOGRAPHY',
     description:
       'Capture, frame, and edit compelling on-spot footage that tells a story from the festival floor.',
-    prizeLabel: '1ST PRIZE',
-    prizeValue: '₹1,500',
+    prizeLabel: 'TOTAL PRIZE POOL',
+    prizeValue: '₹2,300',
+    firstPrize: 1500,
+    secondPrize: 800,
     format: 'Solo / Duo',
     icon: 'spark',
     guidelines: [
       'Solo or duo entry; shoot and edit entirely within the festival premises and deadline.',
       'Theme/prompt is given on the spot; phone or DSLR cameras are both allowed.',
       'Final reel/video must be original footage captured during Technora 4.0.',
-      'Judged on storytelling, framing, pacing, and audio-visual polish (2nd Prize: ₹1,000).',
+      'Judged on storytelling, framing, pacing, and audio-visual polish.',
     ],
   },
   {
@@ -272,23 +291,6 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
       'Explore hardware builds, AI demos, and student innovation booths.',
       'Respect exhibitor prototypes and follow demo instructions at each booth.',
       'Vote for your favorite student showcase at the expo desk.',
-    ],
-  },
-  {
-    category: '03 · CREATE, LEARN & EXPLORE',
-    badge: 'HIGHLIGHT',
-    title: 'CULTURAL & CLOSING',
-    description:
-      'Wrap up Technora 4.0 with performances, highlights, and end-of-fest celebrations.',
-    prizeLabel: 'ACCESS',
-    prizeValue: 'All Passes',
-    format: 'Open',
-    icon: 'spark',
-    guidelines: [
-      'Main-stage closing ceremony, prize distribution, and live performances.',
-      'Open to all registered Technora 4.0 participants and pass holders.',
-      'Carry your festival wristband/ID badge for smooth stage-area entry.',
-      'Award winners must be present with valid ID for prize collection.',
     ],
   },
 ];
@@ -416,11 +418,13 @@ export function EventTradingCard({
   onOpenDetails,
   onOpenRegister,
   onCardClick,
+  fitStage = false,
 }: {
   ev: EventDirectoryItem;
   onOpenDetails: (ev: EventDirectoryItem) => void;
   onOpenRegister: (ev: EventDirectoryItem) => void;
   onCardClick?: () => void;
+  fitStage?: boolean;
 }) {
   const pal = getEventPalette(ev.title, ev.category);
 
@@ -428,81 +432,61 @@ export function EventTradingCard({
     <div
       onClick={onCardClick}
       style={{
-        borderColor: `${pal.accent}cc`,
-        boxShadow: `0 12px 28px -6px ${pal.shadow}, 0 0 0 1px ${pal.secondary}44`,
+        backgroundColor: pal.bgBottom,
+        borderColor: pal.accent,
+        boxShadow: `0 0 0 1px ${pal.shadow}`,
       }}
-      className="group flex h-full min-h-[325px] sm:min-h-[385px] w-full flex-col overflow-hidden rounded-2xl border-2 bg-[#0b0718] p-1.5 text-white cursor-pointer"
+      className={`group relative flex w-full flex-col overflow-hidden rounded-[15px] border-2 bg-[#022d36] p-1.5 text-white cursor-pointer ${fitStage ? "min-h-0 flex-none aspect-[3/4] sm:flex-1 sm:aspect-auto" : "h-full min-h-[325px] sm:min-h-[385px]"}`}
     >
       {/* Inner Double-Framed Trading Card Bezel */}
       <div
-        className="relative flex flex-1 flex-col overflow-hidden rounded-xl border bg-[#120826]"
-        style={{ borderColor: `${pal.secondary}88` }}
+        style={{ backgroundColor: pal.bgBottom, borderColor: `${pal.accent}99` }}
+        className="relative flex flex-1 flex-col overflow-hidden rounded-[11px] border border-[#b8fff1]/60 bg-[#022d36]"
       >
         {/* Top Centered Trading Card Banner + Circular Alien Crest Notch */}
         <div
-          className="relative z-20 shrink-0 border-b px-2.5 pt-2.5 pb-4 text-center"
-          style={{
-            borderColor: `${pal.accent}88`,
-            background: `linear-gradient(180deg, ${pal.bgTop}ee 0%, #0d051f 100%)`,
-          }}
+          style={{ backgroundColor: pal.bgTop }}
+          className="relative z-20 shrink-0 px-2.5 pt-2.5 pb-3 text-center bg-[#022d36]"
         >
           <h3
             className="text-base sm:text-xl font-black uppercase tracking-wide text-white leading-tight"
             style={{
               fontFamily: 'var(--font-pixel)',
-              textShadow: `0 2px 10px ${pal.shadow}`,
             }}
           >
             {ev.title}
           </h3>
 
-          {/* Center Emblem Notch hanging below Header */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 -bottom-2.5 -translate-x-1/2 flex h-5 w-6 items-center justify-center rounded-full border-2 bg-[#0b0718]"
-            style={{ borderColor: pal.accent, color: pal.accent }}
-          >
-            <TechnoraPixelMascot className="h-2.5 w-3" />
-          </div>
+          <div className="mx-auto mt-1.5 h-[3px] w-3/4 rounded-full" style={{ backgroundColor: pal.accent }} />
         </div>
 
         {/* Full-Bleed Illustrated Scene Window */}
-        <div className="relative flex-1 min-h-[155px] sm:min-h-[195px] overflow-hidden">
+        <div className={`relative flex-1 overflow-hidden ${fitStage ? "min-h-0" : "min-h-[155px] sm:min-h-[195px]"}`} style={{ backgroundColor: pal.bgTop }}>
           <EventArtwork title={ev.title} />
-
-          {/* Hover Overlay: Centered Main Heading with Background Blur */}
-          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#090218]/65 px-3 text-center opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100">
-            <span
-              className="text-lg sm:text-xl font-black uppercase tracking-wider text-white leading-tight"
-              style={{
-                fontFamily: 'var(--font-pixel)',
-                textShadow: `0 0 18px ${pal.shadow}, 0 2px 10px rgba(0,0,0,0.85)`,
-              }}
-            >
-              {ev.title}
-            </span>
-          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-1/5 max-h-10"
+            style={{ background: `linear-gradient(to bottom, ${pal.bgTop}, ${pal.bgTop}00)` }}
+          />
 
           {/* Subtle Bottom Vignette + Compact Prize/Format Strip */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#090218] via-[#090218]/75 to-transparent" />
-          <div
-            className="absolute inset-x-2.5 bottom-2 flex items-center justify-between gap-1.5 rounded-md border bg-[#090218]/90 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider backdrop-blur-xs"
-            style={{
-              borderColor: `${pal.accent}66`,
-              fontFamily: 'var(--font-secondary)',
-            }}
-          >
-            <span style={{ color: pal.accent }}>
-              {ev.prizeLabel}: {ev.prizeValue}
-            </span>
-            <span className="text-white/85">{ev.format}</span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2 border-t px-2.5 py-2 sm:px-3" style={{ backgroundColor: pal.bgBottom, borderColor: `${pal.accent}55` }}>
+          <Trophy className="h-4 w-4 shrink-0" style={{ color: pal.accent }} aria-hidden="true" />
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="text-[8px] font-bold uppercase tracking-[0.12em]" style={{ color: pal.accent }}>{ev.prizeLabel}</div>
+            <div className="truncate text-sm font-black text-white sm:text-base">{ev.prizeValue}</div>
           </div>
+          <div className="h-7 w-px opacity-35" style={{ backgroundColor: pal.accent }} />
+          <Users className="h-4 w-4 shrink-0" style={{ color: pal.accent }} aria-hidden="true" />
+          <span className="max-w-[38%] truncate text-[10px] font-extrabold uppercase tracking-wide text-[#e4fffb]">{ev.format}</span>
         </div>
 
         {/* Two Themed Action Buttons at Bottom */}
         <div
-          className="shrink-0 grid grid-cols-2 gap-1.5 border-t bg-[#0b0718] p-1.5"
-          style={{ borderColor: `${pal.secondary}55` }}
+          className="shrink-0 grid grid-cols-2 gap-1.5 border-t p-1.5"
+          style={{ backgroundColor: pal.bgBottom, borderColor: `${pal.accent}55` }}
         >
           <button
             type="button"
@@ -512,11 +496,12 @@ export function EventTradingCard({
               onOpenDetails(ev);
             }}
             style={{
-              borderColor: `${pal.secondary}aa`,
+              borderColor: pal.accent,
+              backgroundColor: pal.bgTop,
               color: '#ffffff',
               fontFamily: 'var(--font-secondary)',
             }}
-            className="flex h-7 items-center justify-center rounded-md border bg-[#160b2e] text-[10px] font-extrabold uppercase tracking-[0.14em] hover:brightness-125 active:scale-95 transition-all cursor-pointer"
+            className="flex h-8 items-center justify-center rounded-lg border text-[10px] font-extrabold uppercase tracking-[0.1em] hover:brightness-125 active:scale-95 transition-all cursor-pointer"
           >
             DETAILS
           </button>
@@ -531,15 +516,26 @@ export function EventTradingCard({
             style={{
               borderColor: pal.accent,
               backgroundColor: pal.accent,
-              color: '#090218',
-              boxShadow: `inset 0 1px 0 rgba(255,255,255,0.45), inset 0 -2px 0 rgba(0,0,0,0.18), 0 0 14px ${pal.shadow}`,
+              color: pal.ink,
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.4), inset 0 -2px 0 rgba(0,0,0,0.14)',
               fontFamily: 'var(--font-secondary)',
             }}
-            className="flex h-7 items-center justify-center gap-1 rounded-md border text-[10px] font-black uppercase tracking-[0.14em] hover:brightness-110 active:scale-95 transition-all cursor-pointer"
+            className="flex h-8 items-center justify-center gap-1 rounded-lg border text-[10px] font-black uppercase tracking-[0.08em] hover:brightness-110 active:scale-95 transition-all cursor-pointer"
           >
-            <span>&#9658; REGISTER</span>
+            <span>REGISTER</span><ArrowUpRight className="h-3.5 w-3.5" />
           </button>
         </div>
+      </div>
+      <div className="pointer-events-none absolute inset-1.5 z-30 flex items-center justify-center rounded-[13px] bg-[#090218]/25 px-4 text-center opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">
+        <span
+          className="text-lg font-black uppercase leading-tight tracking-wider text-white sm:text-xl"
+          style={{
+            fontFamily: 'var(--font-pixel)',
+            textShadow: `0 0 18px ${pal.shadow}, 0 2px 10px rgba(0,0,0,0.85)`,
+          }}
+        >
+          {ev.title}
+        </span>
       </div>
     </div>
   );
@@ -661,27 +657,48 @@ export function EventGuidelinesModal({
                 {event.description}
               </p>
 
-              <div
-                className="mt-3 grid grid-cols-2 gap-2.5"
-                style={{ fontFamily: 'var(--font-secondary)' }}
-              >
-                <div className="border border-[#cbf838]/50 bg-[#0c0420] px-3 py-2">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-white/60">
-                    {event.prizeLabel}
+              {event.firstPrize !== undefined ? (
+                <>
+                  <div className="mt-3 grid grid-cols-2 gap-2.5" style={{ fontFamily: 'var(--font-secondary)' }}>
+                    <div className="border border-[#cbf838]/50 bg-[#0c0420] px-3 py-2">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-white/60">FIRST PRIZE</div>
+                      <div className="text-sm font-black uppercase text-[#cbf838]">
+                        ₹{event.firstPrize.toLocaleString('en-IN')}
+                      </div>
+                    </div>
+                    {event.secondPrize !== undefined ? (
+                      <div className="border border-[#5c388f] bg-[#0c0420] px-3 py-2">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-white/60">SECOND PRIZE</div>
+                        <div className="text-sm font-black uppercase text-white">
+                          ₹{event.secondPrize.toLocaleString('en-IN')}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="border border-[#5c388f] bg-[#0c0420] px-3 py-2">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-white/60">FORMAT</div>
+                        <div className="text-sm font-black uppercase text-white">{event.format}</div>
+                      </div>
+                    )}
                   </div>
-                  <div className="text-sm font-black uppercase text-[#cbf838]">
-                    {event.prizeValue}
+                  {event.secondPrize !== undefined && (
+                    <div className="mt-2.5 border border-[#5c388f] bg-[#0c0420] px-3 py-2" style={{ fontFamily: 'var(--font-secondary)' }}>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-white/60">FORMAT</div>
+                      <div className="text-sm font-black uppercase text-white">{event.format}</div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="mt-3 grid grid-cols-2 gap-2.5" style={{ fontFamily: 'var(--font-secondary)' }}>
+                  <div className="border border-[#cbf838]/50 bg-[#0c0420] px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-white/60">{event.prizeLabel}</div>
+                    <div className="text-sm font-black uppercase text-[#cbf838]">{event.prizeValue}</div>
+                  </div>
+                  <div className="border border-[#5c388f] bg-[#0c0420] px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-white/60">FORMAT</div>
+                    <div className="text-sm font-black uppercase text-white">{event.format}</div>
                   </div>
                 </div>
-                <div className="border border-[#5c388f] bg-[#0c0420] px-3 py-2">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-white/60">
-                    FORMAT
-                  </div>
-                  <div className="text-sm font-black uppercase text-white">
-                    {event.format}
-                  </div>
-                </div>
-              </div>
+              )}
 
               <div className="mt-4">
                 <div
@@ -719,15 +736,6 @@ export function EventGuidelinesModal({
               >
                 Registrations Opening Soon!
               </div>
-              <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-white/80">
-                Online slot booking for <span className="font-bold text-white">{event.title}</span> is opening shortly. Stay tuned for live registration updates!
-              </p>
-              <div
-                className="mt-4 inline-block border border-[#5c388f] bg-[#17003a] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-widest text-white/85"
-                style={{ fontFamily: 'var(--font-secondary)' }}
-              >
-                11 &amp; 12 JANUARY 2027 · SIAS VAZHAYUR
-              </div>
             </div>
           )}
         </div>
@@ -764,7 +772,7 @@ function WalkingTechnoraMascot({
     }
     const timer = window.setInterval(() => {
       setStepFrame((f) => (f === 0 ? 1 : 0));
-    }, 110);
+    }, 92);
     return () => window.clearInterval(timer);
   }, [isWalking]);
 
@@ -772,9 +780,9 @@ function WalkingTechnoraMascot({
     <div className="relative flex flex-col items-center pointer-events-none select-none">
       {/* Pixel Alien Mascot with slow 2-frame walk bob */}
       <div
-        className={`relative transition-transform duration-200 ${
+        className={`relative transition-transform duration-150 ${
           direction === -1 ? '-scale-x-100' : ''
-        } ${isWalking && stepFrame === 1 ? '-translate-y-1.5' : 'translate-y-0'}`}
+        } ${isWalking && stepFrame === 1 ? '-translate-y-1.5 rotate-3' : isWalking ? 'translate-y-0 -rotate-2' : 'translate-y-0'}`}
       >
         <TechnoraPixelMascot className="h-8 w-9 sm:h-9 sm:w-10 text-[#cbf838] drop-shadow-[0_0_10px_rgba(203,248,56,0.65)]" />
         {/* Animated walking pixel feet */}
@@ -803,22 +811,22 @@ function WalkingTechnoraMascot({
 
 export function EventDirectoryCarousel({
   onNavigateSponsorship,
+  horizontalOnly = false,
 }: {
   onNavigateSponsorship?: () => void;
+  horizontalOnly?: boolean;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isWalking, setIsWalking] = useState(false);
-  const [walkDir, setWalkDir] = useState<1 | -1>(1);
-  const [walkDuration, setWalkDuration] = useState(1.35);
   const [detailsEvent, setDetailsEvent] = useState<EventDirectoryItem | null>(null);
   const [modalInitialTab, setModalInitialTab] = useState<'guidelines' | 'register'>('guidelines');
   const [windowWidth, setWindowWidth] = useState(1280);
-  const [holdDir, setHoldDir] = useState<-1 | 0 | 1>(0);
+  const [stageWidth, setStageWidth] = useState(0);
+  const stageRef = useRef<HTMLDivElement>(null);
   const activeIndexRef = useRef(0);
-  const walkTimerRef = useRef<number | null>(null);
-  const holdDelayRef = useRef<number | null>(null);
-  const holdDidStepRef = useRef(false);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const furthestIndex = useRef(0);
+  const pendingExit = useRef(false);
+  const position = useMotionValue(0);
+  const reduceMotion = useReducedMotion();
 
   const items = EVENT_DIRECTORY;
   const total = items.length;
@@ -831,112 +839,248 @@ export function EventDirectoryCarousel({
   }, []);
 
   useEffect(() => {
-    return () => {
-      if (walkTimerRef.current !== null) {
-        window.clearTimeout(walkTimerRef.current);
-      }
-      if (holdDelayRef.current !== null) {
-        window.clearTimeout(holdDelayRef.current);
-      }
-    };
+    const stage = stageRef.current;
+    if (!stage) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setStageWidth(entry.contentRect.width);
+    });
+    observer.observe(stage);
+    return () => observer.disconnect();
   }, []);
 
   const isMobile = windowWidth < 640;
   const cardWidth = isMobile ? 244 : 292;
   const cardGap = isMobile ? 22 : 42;
   const stepWidth = cardWidth + cardGap;
-  // Position mascot on the left-quarter on desktop (so upcoming gallery cards stretch right) & centered on mobile
-  const anchorX = isMobile ? windowWidth / 2 : Math.min(windowWidth * 0.22, 320);
+  // Center the last card as the remaining cards clear the right half of the stage.
+  const centerX = (stageWidth || windowWidth) / 2;
+  const startX = isMobile ? centerX : Math.min(centerX * 0.44, 320);
+  const finalSteps = Math.max(1, Math.ceil((centerX - startX) / (stepWidth * 0.6)));
+  const anchorX = useTransform(position, value => {
+    const remaining = total - 1 - value;
+    return startX + (centerX - startX) * Math.max(0, 1 - remaining / finalSteps);
+  });
 
-  const goToIndex = (nextIdx: number) => {
-    const clamped = Math.max(0, Math.min(total - 1, nextIdx));
-    if (clamped === activeIndexRef.current) return;
-    const distance = Math.abs(clamped - activeIndexRef.current);
-    const durationSec = Math.max(0.43, distance * 0.38);
-    setWalkDir(clamped > activeIndexRef.current ? 1 : -1);
-    setWalkDuration(durationSec);
-    activeIndexRef.current = clamped;
-    setActiveIndex(clamped);
-    setIsWalking(true);
-    if (walkTimerRef.current !== null) {
-      window.clearTimeout(walkTimerRef.current);
-    }
-    walkTimerRef.current = window.setTimeout(() => {
-      setIsWalking(false);
-    }, durationSec * 1000);
-  };
-
-  const stepBy = (delta: number) => {
-    if (delta > 0 && activeIndexRef.current === total - 1) {
+  useEffect(() => {
+    const unsubscribe = position.on('animationComplete', () => {
+      if (!pendingExit.current) return;
+      pendingExit.current = false;
       onNavigateSponsorship?.();
-      return;
-    }
-    if (delta < 0 && activeIndexRef.current === 0) {
+    });
+    return () => {
+      pendingExit.current = false;
+      unsubscribe();
+    };
+  }, [position, onNavigateSponsorship, detailsEvent, horizontalOnly]);
+
+  const goToIndex = useCallback((index: number) => {
+    pendingExit.current = false;
+    // On the first pass, even distant card clicks advance through unseen events in order.
+    const limit = horizontalOnly ? total - 1 : Math.min(total - 1, furthestIndex.current + 1);
+    const target = Math.max(0, Math.min(limit, index));
+    furthestIndex.current = Math.max(furthestIndex.current, target);
+    activeIndexRef.current = target;
+    setActiveIndex(target);
+    position.stop();
+    if (reduceMotion) position.set(target);
+    else animate(position, target, { duration: 0.34, ease: [0.22, 1, 0.36, 1] });
+  }, [horizontalOnly, position, reduceMotion, total]);
+
+  const stepBy = useCallback((delta: number, vertical = false) => {
+    if (vertical && !horizontalOnly && delta > 0 && activeIndexRef.current === total - 1) {
+      if (position.isAnimating()) pendingExit.current = true;
+      else onNavigateSponsorship?.();
       return;
     }
     goToIndex(activeIndexRef.current + delta);
-  };
-
-  const startHold = (dir: -1 | 1) => {
-    holdDidStepRef.current = false;
-    if (holdDelayRef.current !== null) {
-      window.clearTimeout(holdDelayRef.current);
-    }
-    holdDelayRef.current = window.setTimeout(() => {
-      holdDidStepRef.current = true;
-      setHoldDir(dir);
-    }, 260);
-  };
-
-  const stopHold = () => {
-    if (holdDelayRef.current !== null) {
-      window.clearTimeout(holdDelayRef.current);
-      holdDelayRef.current = null;
-    }
-    setHoldDir(0);
-  };
+  }, [goToIndex, horizontalOnly, onNavigateSponsorship, position, total]);
 
   useEffect(() => {
-    if (holdDir === 0) return;
-    const stepOnce = () => {
-      if (holdDir === 1 && activeIndexRef.current === total - 1) {
-        setHoldDir(0);
+    const gallery = stageRef.current?.closest<HTMLElement>('#events');
+    if (!gallery || detailsEvent) return;
+
+    // Short screens may reach the bottom with the heading already above the viewport.
+    const aligned = () => {
+      const rect = gallery.getBoundingClientRect();
+      const offset = window.innerHeight - rect.height;
+      return rect.top <= Math.max(0, offset) + 2 && rect.top >= Math.min(0, offset) - 2;
+    };
+    // Set the gesture policy before touchstart so the browser cannot take over mid-swipe.
+    const syncTouchAction = () => {
+      gallery.style.touchAction = aligned() ? 'pinch-zoom' : '';
+    };
+    if (!horizontalOnly) {
+      syncTouchAction();
+      window.addEventListener('scroll', syncTouchAction, { passive: true });
+      window.addEventListener('resize', syncTouchAction);
+    }
+    let start: { x: number; y: number; vertical: boolean } | null = null;
+    let axis: 'x' | 'y' | null = null;
+    const cancel = () => {
+      if (axis) goToIndex(activeIndexRef.current);
+      start = null;
+      axis = null;
+    };
+    const begin = (x: number, y: number) => {
+      pendingExit.current = false;
+      cancel();
+      start = { x, y, vertical: !horizontalOnly && aligned() };
+    };
+    const move = (x: number, y: number, event: Event) => {
+      if (!start) return;
+      const dx = start.x - x;
+      const dy = start.y - y;
+      const index = activeIndexRef.current;
+      if (!axis) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 4) return;
+        const vertical = Math.abs(dy) > Math.abs(dx);
+        if (vertical && !start.vertical) {
+          start = null;
+          return;
+        }
+        axis = vertical ? 'y' : 'x';
+        position.stop();
+      }
+      if (event.cancelable) event.preventDefault();
+      if (reduceMotion) return;
+      const offset = axis === 'x' ? dx / stepWidth : dy / 200;
+      position.set(Math.max(0, Math.min(total - 1, index + Math.max(-1, Math.min(1, offset)))));
+    };
+    const finish = (x: number, y: number) => {
+      if (!start || !axis) {
+        cancel();
         return;
       }
-      const next = Math.max(0, Math.min(total - 1, activeIndexRef.current + holdDir));
-      if (next === activeIndexRef.current) return;
-      setWalkDir(holdDir);
-      setWalkDuration(0.43);
-      activeIndexRef.current = next;
-      setActiveIndex(next);
-      setIsWalking(true);
-      if (walkTimerRef.current !== null) {
-        window.clearTimeout(walkTimerRef.current);
-      }
-      walkTimerRef.current = window.setTimeout(() => {
-        setIsWalking(false);
-      }, 430);
+      const vertical = axis === 'y';
+      const distance = vertical ? start.y - y : start.x - x;
+      start = null;
+      axis = null;
+      if (Math.abs(distance) >= (vertical ? 28 : 36)) {
+        stepBy(Math.sign(distance), vertical);
+      } else goToIndex(activeIndexRef.current);
+    };
+    const touchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return cancel();
+      const touch = event.touches[0];
+      begin(touch.clientX, touch.clientY);
+    };
+    const touchMove = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return cancel();
+      const touch = event.touches[0];
+      move(touch.clientX, touch.clientY, event);
+    };
+    const touchEnd = (event: TouchEvent) => {
+      const touch = event.changedTouches[0];
+      if (touch) finish(touch.clientX, touch.clientY);
+    };
+    const mouseDown = (event: MouseEvent) => {
+      if (event.button !== 0 || (event.target instanceof Element && event.target.closest('button, a'))) return;
+      begin(event.clientX, event.clientY);
+    };
+    const mouseMove = (event: MouseEvent) => {
+      if (event.buttons === 1) move(event.clientX, event.clientY, event);
+    };
+    let suppressClick = false;
+    const mouseUp = (event: MouseEvent) => {
+      if (!start) return;
+      suppressClick = !!axis;
+      finish(event.clientX, event.clientY);
+    };
+    const resetClick = () => { suppressClick = false; };
+    const click = (event: MouseEvent) => {
+      if (!suppressClick || !event.detail) return;
+      event.preventDefault();
+      event.stopPropagation();
+      resetClick();
     };
 
-    stepOnce();
-    const interval = window.setInterval(stepOnce, 430);
-    return () => window.clearInterval(interval);
-  }, [holdDir, total]);
+    let lastWheel = -Infinity;
+    let stepped = false;
+    let distance = 0;
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || start) return;
+      const horizontal = event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY);
+      if (!horizontal && (horizontalOnly || !aligned())) return;
+      const delta = horizontal ? event.deltaX || event.deltaY : event.deltaY;
+      if (!delta) return;
+      const now = event.timeStamp;
+      // A trackpad swipe can keep sending wheel events long after the card settles.
+      // Hold the gesture until the stream pauses, including diagonal momentum.
+      if (now - lastWheel > 140) {
+        distance = 0;
+        stepped = false;
+      }
+      lastWheel = now;
+      event.preventDefault();
+      if (stepped) return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
+      distance += delta * unit;
+      if (Math.abs(distance) < 16) return;
+      stepped = true;
+      stepBy(Math.sign(distance), !horizontal);
+    };
 
-  const trackX = anchorX - cardWidth / 2 - activeIndex * stepWidth;
+    const pageKey = (event: KeyboardEvent) => {
+      if (horizontalOnly || event.defaultPrevented || !aligned() || event.ctrlKey || event.metaKey ||
+          event.altKey || document.querySelector('dialog[open]')) return;
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], button, a')) return;
+      const down = ['ArrowDown', 'PageDown', 'End', ' '].includes(event.key);
+      if (!down && !['ArrowUp', 'PageUp', 'Home'].includes(event.key)) return;
+      event.preventDefault();
+      if (!event.repeat) stepBy(down && !(event.key === ' ' && event.shiftKey) ? 1 : -1, true);
+    };
+    window.addEventListener('keydown', pageKey);
+    gallery.addEventListener('touchstart', touchStart, { passive: true });
+    gallery.addEventListener('touchmove', touchMove, { passive: false });
+    gallery.addEventListener('touchend', touchEnd);
+    gallery.addEventListener('touchcancel', cancel);
+    gallery.addEventListener('pointerdown', resetClick, true);
+    gallery.addEventListener('mousedown', mouseDown);
+    window.addEventListener('mousemove', mouseMove);
+    window.addEventListener('mouseup', mouseUp);
+    window.addEventListener('blur', cancel);
+    gallery.addEventListener('click', click, true);
+    gallery.addEventListener('wheel', wheel, { passive: false });
+    return () => {
+      cancel();
+      window.removeEventListener('scroll', syncTouchAction);
+      window.removeEventListener('resize', syncTouchAction);
+      gallery.style.touchAction = '';
+      window.removeEventListener('keydown', pageKey);
+      gallery.removeEventListener('touchstart', touchStart);
+      gallery.removeEventListener('touchmove', touchMove);
+      gallery.removeEventListener('touchend', touchEnd);
+      gallery.removeEventListener('touchcancel', cancel);
+      gallery.removeEventListener('pointerdown', resetClick, true);
+      gallery.removeEventListener('mousedown', mouseDown);
+      window.removeEventListener('mousemove', mouseMove);
+      window.removeEventListener('mouseup', mouseUp);
+      window.removeEventListener('blur', cancel);
+      gallery.removeEventListener('click', click, true);
+      gallery.removeEventListener('wheel', wheel);
+    };
+  }, [detailsEvent, goToIndex, horizontalOnly, position, reduceMotion, stepBy, stepWidth, total]);
 
+  const trackX = useTransform(() => anchorX.get() - cardWidth / 2 - position.get() * stepWidth);
   return (
     <div
-      className="relative flex flex-col items-center gap-2.5 sm:gap-3 w-full select-none"
+      className="relative flex h-full min-h-0 w-full flex-col items-center select-none"
       tabIndex={0}
       onKeyDown={(e) => {
-        if (e.key === 'ArrowRight') {
+        if (detailsEvent) return;
+        if (!horizontalOnly && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+          e.preventDefault();
+          if (!e.repeat) stepBy(e.key === 'ArrowDown' ? 1 : -1, true);
+        } else if (e.key === 'Home' || e.key === 'End') {
+          e.preventDefault();
+          goToIndex(e.key === 'Home' ? 0 : total - 1);
+        } else if (e.key === 'ArrowRight') {
           e.preventDefault();
           stepBy(1);
         } else if (e.key === 'ArrowLeft') {
           e.preventDefault();
           stepBy(-1);
-        } else if (e.key === 'Enter') {
+        } else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
           e.preventDefault();
           setDetailsEvent(items[activeIndex]);
         }
@@ -944,40 +1088,13 @@ export function EventDirectoryCarousel({
     >
       {/* Museum / Gallery Walk Stage */}
       <div
-        className="relative w-full h-[462px] sm:h-[545px] overflow-hidden touch-pan-y"
-        onTouchStart={(e) => {
-          const t = e.touches[0];
-          if (t) {
-            touchStartRef.current = { x: t.clientX, y: t.clientY };
-          }
-        }}
-        onTouchEnd={(e) => {
-          const start = touchStartRef.current;
-          touchStartRef.current = null;
-          if (!start) return;
-          const t = e.changedTouches[0];
-          if (!t) return;
-          const dx = t.clientX - start.x;
-          const dy = t.clientY - start.y;
-          if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.1) {
-            stepBy(dx < 0 ? 1 : -1);
-          }
-        }}
+        ref={stageRef}
+        onDragStart={(event) => event.preventDefault()}
+        className="relative my-auto w-full min-h-0 flex-1 max-h-[428px] sm:max-h-[545px] overflow-hidden"
       >
-        {/* Perspective Gallery Floor */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[86px] border-t border-[#5c388f]/75 bg-gradient-to-b from-[#1a053b]/75 via-[#0d0220]/45 to-transparent"
-        />
-
         {/* Horizontal Sliding Gallery Wall & Floor Pads */}
         <motion.div
-          animate={{ x: trackX }}
-          transition={{
-            type: 'tween',
-            duration: walkDuration,
-            ease: holdDir !== 0 ? 'linear' : [0.22, 1, 0.36, 1],
-          }}
+          style={{ x: trackX }}
           className="absolute inset-y-0 left-0 flex items-end will-change-transform"
         >
           {items.map((ev, i) => {
@@ -994,7 +1111,7 @@ export function EventDirectoryCarousel({
               >
                 {/* Staggered Framed Event Card (high / low alternating like museum wall) */}
                 <div
-                  className={`w-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  className={`flex w-full min-h-0 flex-1 flex-col pt-3 sm:pt-6 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     isElevated ? '-translate-y-2 sm:-translate-y-5' : 'translate-y-0'
                   } ${
                     isActive
@@ -1004,7 +1121,7 @@ export function EventDirectoryCarousel({
                 >
                   {/* Floating "See details ↵" prompt right above the card */}
                   <div
-                    className={`mb-1.5 text-left text-[11px] font-bold tracking-wider text-[#cbf838] transition-all duration-300 ${
+                    className={`mb-1.5 hidden text-left text-[11px] font-bold tracking-wider text-[#cbf838] transition-all duration-300 sm:block ${
                       isActive ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1 pointer-events-none'
                     }`}
                     style={{ fontFamily: 'var(--font-secondary)' }}
@@ -1013,6 +1130,7 @@ export function EventDirectoryCarousel({
                   </div>
 
                   <EventTradingCard
+                    fitStage
                     ev={ev}
                     onOpenDetails={(item) => {
                       if (!isActive) {
@@ -1041,6 +1159,13 @@ export function EventDirectoryCarousel({
                   />
                 </div>
 
+                {i < total - 1 && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-[37px] left-[calc(50%+48px)] border-t-2 border-dashed border-[#cbf838]/45"
+                    style={{ width: stepWidth - 96 }}
+                  />
+                )}
                 {/* Floor Spotlight Pad directly under each card */}
                 <button
                   type="button"
@@ -1053,7 +1178,7 @@ export function EventDirectoryCarousel({
                     }
                   }}
                   aria-label={`Walk to ${ev.title}`}
-                  className={`mt-10 sm:mt-12 h-6 w-24 rounded-[100%] border transition-all duration-300 cursor-pointer ${
+                  className={`shrink-0 mt-10 sm:mt-12 h-6 w-24 rounded-[100%] border transition-all duration-300 cursor-pointer ${
                     isActive
                       ? 'border-[#cbf838] bg-[#cbf838]/25 shadow-[0_0_22px_rgba(203,248,56,0.55)] scale-110'
                       : 'border-[#5c388f]/75 bg-[#0c0420]/70 hover:border-[#cbf838]/60'
@@ -1065,35 +1190,15 @@ export function EventDirectoryCarousel({
         </motion.div>
 
         {/* Walking Technora Pixel Logo Character standing on the Floor Pad */}
-        <div
+        <motion.div
           style={{ left: anchorX }}
           className="pointer-events-none absolute bottom-[26px] -translate-x-1/2 z-30"
         >
-          <WalkingTechnoraMascot isWalking={isWalking} direction={walkDir} />
-        </div>
+          <WalkingTechnoraMascot isWalking={false} direction={1} />
+        </motion.div>
       </div>
 
-      {/* Left & Right Walk Buttons (Centered below stage on mobile, Bottom-Right on desktop) */}
-      <div className="relative sm:absolute sm:right-8 sm:bottom-3 z-40 flex items-center gap-3.5 rounded-2xl border border-[#5c388f]/70 bg-[#17003a]/90 px-3.5 py-2.5 shadow-[0_0_24px_rgba(23,0,58,0.85)] backdrop-blur-sm select-none">
-          <button
-            type="button"
-            aria-label="Walk left"
-            onPointerDown={() => startHold(-1)}
-            onPointerUp={stopHold}
-            onPointerLeave={stopHold}
-            onPointerCancel={stopHold}
-            onClick={() => {
-              if (holdDidStepRef.current) {
-                holdDidStepRef.current = false;
-                return;
-              }
-              stepBy(-1);
-            }}
-            className="grid size-10 place-items-center rounded-xl border-2 border-[#ef4444] bg-[#ef4444]/15 text-[#ef4444] ring-1 ring-inset ring-[#ef4444]/35 shadow-[0_0_14px_rgba(239,68,68,0.35)] hover:bg-[#ef4444] hover:text-white active:scale-95 transition-all cursor-pointer"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
-
+      <div className="relative z-30 flex w-full shrink-0 items-center justify-center px-4 pb-14 sm:pb-16 sm:px-8">
           <div
             className="flex min-w-[5.25rem] flex-col items-center gap-1"
             style={{ fontFamily: 'var(--font-secondary)' }}
@@ -1115,35 +1220,7 @@ export function EventDirectoryCarousel({
             </div>
           </div>
 
-          <button
-            type="button"
-            aria-label={activeIndex === total - 1 ? 'Move down to Sponsorship' : 'Walk right'}
-            onPointerDown={() => {
-              if (activeIndexRef.current < total - 1) startHold(1);
-            }}
-            onPointerUp={stopHold}
-            onPointerLeave={stopHold}
-            onPointerCancel={stopHold}
-            onClick={() => {
-              if (holdDidStepRef.current) {
-                holdDidStepRef.current = false;
-                return;
-              }
-              stepBy(1);
-            }}
-            className={`grid size-10 place-items-center rounded-xl border-2 border-[#ef4444] ring-1 ring-inset ring-[#ef4444]/35 shadow-[0_0_14px_rgba(239,68,68,0.35)] active:scale-95 transition-all cursor-pointer ${
-              activeIndex === total - 1
-                ? 'bg-[#ef4444] text-white hover:bg-[#dc2626]'
-                : 'bg-[#ef4444]/15 text-[#ef4444] hover:bg-[#ef4444] hover:text-white'
-            }`}
-          >
-            {activeIndex === total - 1 ? (
-              <ArrowDown className="h-4 w-4" />
-            ) : (
-              <ArrowRight className="h-4 w-4" />
-            )}
-          </button>
-        </div>
+      </div>
 
       <EventGuidelinesModal
         event={detailsEvent}
