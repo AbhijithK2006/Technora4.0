@@ -577,7 +577,7 @@ export function EventTradingCard({
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
-              onOpenRegister(ev);
+              window.location.assign('https://register.technorafest.com/register?event=' + encodeURIComponent(ev.slug));
             }}
             style={{
               borderColor: pal.accent,
@@ -692,7 +692,7 @@ export function EventGuidelinesModal({
           </button>
           <button
             type="button"
-            onClick={() => setTab('register')}
+            onClick={() => window.location.assign('https://register.technorafest.com/register?event=' + encodeURIComponent(event.slug))}
             className={`border-2 py-2 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
               tab === 'register'
                 ? 'border-[#cbf838] bg-[#cbf838] text-[#17003a]'
