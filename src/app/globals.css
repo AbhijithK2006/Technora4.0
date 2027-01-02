@@ -154,26 +154,34 @@ body {
 }
 
 /* Custom TECHNORA pixel-themed scrollbar */
-.technora-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: #cbf838 #17003a;
+@supports not selector(::-webkit-scrollbar) {
+  .technora-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: #cbf838 #17003a;
+  }
 }
 
 .technora-scrollbar::-webkit-scrollbar {
-  width: 6px;
+  width: 12px;
 }
 
 .technora-scrollbar::-webkit-scrollbar-track {
   background: #17003a;
-  border-left: 1px solid rgba(92, 56, 143, 0.5);
+  border: 1px solid #5c388f;
 }
 
 .technora-scrollbar::-webkit-scrollbar-thumb {
   background: #cbf838;
+  border: 2px solid #17003a;
+  border-radius: 2px;
 }
 
 .technora-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #ffffff;
+  background: #b8e92e;
+}
+
+.technora-scrollbar::-webkit-scrollbar-button {
+  display: none;
 }
 
 .font-mono-tabular {

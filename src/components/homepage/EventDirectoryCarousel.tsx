@@ -42,6 +42,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     guidelines: [
       'Teams of 2–4 students from any recognized college; valid college ID card is mandatory.',
       'Participants must bring their own laptops, chargers, and required hardware accessories.',
+      'Food will be provided throughout the hackathon.',
       'Judging evaluates innovation, technical execution, usability, and final pitch clarity.',
     ],
   },
@@ -49,6 +50,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     category: '01 · TECHNICAL COMPETITIONS',
     badge: 'COMPETITION',
     title: 'PAPER PRESENTATION',
+    contacts: [{ name: 'Inziya', phone: '+91 884 832 7230' }],
     description:
       'Present original research, technical insights, and structured findings to an evaluation panel.',
     prizeLabel: 'TOTAL PRIZE POOL',
@@ -67,6 +69,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     category: '01 · TECHNICAL COMPETITIONS',
     badge: 'COMPETITION',
     title: 'PROMPT CHALLENGE',
+    contacts: [{ name: 'Raneem KM', phone: '+91 62385 36680' }],
     description:
       'Craft sharp, effective AI prompts to solve creative and technical tasks with speed and accuracy.',
     prizeLabel: 'TOTAL PRIZE POOL',
@@ -86,6 +89,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     category: '01 · TECHNICAL COMPETITIONS',
     badge: 'COMPETITION',
     title: 'QUIZ',
+    contacts: [{ name: 'Finziya', phone: '+91 99611 91088' }],
     description:
       'Test your breadth of knowledge across tech, logic, and general trivia in a fast-paced showdown.',
     prizeLabel: 'TOTAL PRIZE POOL',
@@ -418,6 +422,13 @@ export function PixelCardArtwork({ kind }: { kind: EventDirectoryItem['icon'] })
   );
 }
 
+const EVENT_POSTERS: Record<string, string> = {
+  HACKATHON: '/images/events/hackathon.webp',
+  'PAPER PRESENTATION': '/images/events/paper-presentation.webp',
+  'PROMPT CHALLENGE': '/images/events/prompt-challenge.webp',
+  QUIZ: '/images/events/quiz.webp',
+};
+
 export function EventTradingCard({
   ev,
   onOpenDetails,
@@ -433,21 +444,22 @@ export function EventTradingCard({
 }) {
   const pal = getEventPalette(ev.title, ev.category);
 
-  if (ev.title === 'HACKATHON') {
+  const poster = EVENT_POSTERS[ev.title];
+  if (poster) {
     return (
       <button
         type="button"
         onClick={onCardClick ?? (() => onOpenDetails(ev))}
-        aria-label="Robotics and IoT Hackathon details and registration"
+        aria-label={`${ev.title} details and registration`}
         data-event-poster
         className={fitStage ? 'flex min-h-0 flex-1 items-center justify-center p-1' : 'block w-full'}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/images/events/hackathon-poster.jpeg"
-          alt="Robotics and IoT Hackathon, January 11–12, 2027 at SAFI Institute"
-          width={1131}
-          height={1600}
+          src={poster}
+          alt={`${ev.title} event poster`}
+          width={1200}
+          height={1697}
           draggable={false}
           className="h-auto max-h-full w-auto max-w-full cursor-pointer object-contain outline-2 outline-[#67f4de]"
         />
@@ -677,7 +689,7 @@ export function EventGuidelinesModal({
         </div>
 
         {/* Scrollable Middle Body (same height across both tabs) */}
-        <div className="mt-3.5 flex-1 min-h-0 overflow-y-auto pr-1">
+        <div className="technora-scrollbar mt-3.5 flex-1 min-h-0 overflow-y-auto pr-1">
           {tab === 'guidelines' ? (
             <>
               <p className="text-xs sm:text-sm leading-relaxed text-white/85">
