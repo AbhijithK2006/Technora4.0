@@ -1,26 +1,13 @@
-# Technora 0.1 production handoff
+# Technora registration preview
 
-The `integration-0.1` branch contains the public registration route, free/team booking form, individual QR passes, stable event keys and the original game integration. The game continues to use `DATABASE_URL` through `src/lib/neon.ts`. Registration uses `REGISTRATION_DATABASE_URL` and cannot read the game database.
+The independent demo at https://technora-checkout-lab-01.vercel.app runs the festival SQL in an in-memory browser database. No funds move. Use fictional data. Switch between staff and student in one tab. Reload discards the session. Never use this demo for real registrations.
 
-## Ready now
+## Separate PostgreSQL staging setup
 
-- Free registrations with team-size, deadline, quota and duplicate checks
-- Idempotent retries, hashed pass tokens and one-time check-in support
-- Website event details can be updated by the Control app after its migration is applied
-- Paid events display a closed status until a gateway is configured
-- Event pricing is calculated from the approved event list; the UPI intent endpoint keeps the UPI address server-side and shows only the approved account details
-- The existing game, leaderboard and Neon queries are unchanged
-
-## Production setup
-
-1. Create a staging Supabase/PostgreSQL project and take a backup before applying the additive `festival` schema migration from the local Control handoff at `../control/supabase/migrations/202701010001_web_registration.sql`.
-2. Create a restricted database role for the website. Give it access only to the `festival` schema and its two functions, `festival.catalog()` and `festival.book(jsonb,text)`.
-3. Configure the server environment from `.env.example`. Keep `REGISTRATION_ENABLED=false` until the staging tests pass. Use the exact canonical origin with no trailing slash.
-4. Apply the Control app migration and configure `VITE_WEB_REGISTRATION=true` in the Control preview. Confirm the staff roster and event scopes.
-5. Map each public listing to its approved Control event. Confirm fee, team size, deadline, venue, capacity and whether the listing is free, paid, closed or pass-only.
-6. Run the local test suite and then repeat the same cases in staging. Test duplicate submissions, concurrent last seats, stale settings, invalid passes and repeat scans.
-7. Configure `REGISTRATION_UPI_ID` with the official UPI address from the supplied SBI QR. Do not put it in a `NEXT_PUBLIC_*` variable. Keep finance approval/manual audit in place: a UPI launch is not proof of payment, and passes must not be issued until the reference and amount are verified.
-
-## Release boundary
-
-This branch has not been deployed and `main` has not been changed. No registration database migration has been applied to a live project. Do not enable registration until the staging migration, permissions and approved event catalogue are reviewed.
+1. Use a separate registration database with the Control tables, member authentication and event scopes. Never point registration at the game database. Back up before migration.
+2. Create the restricted technora_web login. Apply the Control migration 202701010001_web_registration.sql once, then db/002_checkout.sql once. The website uses only festival.catalog, festival.book and festival.checkout. The staff app uses website_control with authenticated staff access.
+3. Configure the exact REGISTRATION_ORIGIN, REGISTRATION_DATABASE_URL and a stable high-entropy REGISTRATION_SECRET. Keep registration disabled until ready. Use the matching WebsiteDesk in Control with VITE_WEB_REGISTRATION=true. Never deploy the local test admin or bootstrap scripts.
+4. Map all event slugs. Set Control fees in paise per team or per person as listed in src/lib/eventPricing.ts. Confirm deadlines, quotas, participant limits and event details. Unknown fees stay closed. Opening a paid event as free will not enable a free booking.
+5. Use only an institution-approved non-phone UPI identifier. A payment link or QR necessarily shares its recipient with the payer. Verify the beneficiary, account, QR and app handoff with finance before enabling payments. A missing UPI address leaves manual bank transfer available. The local demo uses a test QR and hides banking instructions.
+6. Paid orders hold seats for 20 minutes before submission. Submitted payments stay pending until reviewed. Finance must independently match the SBI credit to the amount and reference. Approvals create one receipt and individual passes atomically. Rejection releases seats. Have a staff process for disputed payments, expired holds and lost browser access. Students must return to the same browser to retrieve passes. Establish proof retention and deletion procedures before collecting real evidence.
+7. Test staff permissions, repeat scans, simultaneous approvals, receipts, denied camera access and a real phone before release. No production migration is part of this preview.

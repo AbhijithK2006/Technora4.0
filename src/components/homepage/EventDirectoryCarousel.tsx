@@ -1,5 +1,6 @@
 "use client";
 
+import {EVENT_PRICING} from "@/lib/eventPricing";
 import Booking from '../register/Booking';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, X } from 'lucide-react';
@@ -88,7 +89,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     format: 'Team',
     icon: 'trophy',
     guidelines: [
-      'Teams of 2 participants; cross-department pairs are permitted.',
+      'Teams of 1–2 participants; cross-department pairs are permitted.',
       'Format includes a written prelims round followed by rapid-fire and buzzer finals.',
       'Mobile phones, smartwatches, and external reference materials are strictly prohibited.',
       'Quizmaster’s decision is final on all tie-breakers and scoring (2nd Prize: ₹500).',
@@ -228,7 +229,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     description:
       'Explore core quantum concepts, qubits, and emerging computational workflows in a guided workshop.',
     prizeLabel: 'FEE',
-    prizeValue: '₹1,000',
+    prizeValue: 'Pending',
     format: 'Workshop',
     icon: 'terminal',
     guidelines: [
@@ -549,7 +550,7 @@ export function EventTradingCard({
           </div>
         </div>
 
-        {/* Two Themed Action Buttons at Bottom */}
+        <div className="shrink-0 text-center text-xs py-1 bg-[#0b0718] text-[#cbf838]">{EVENT_PRICING[ev.slug]?.label}</div>
         <div
           className="shrink-0 grid grid-cols-2 gap-1.5 border-t bg-[#0b0718] p-1.5"
           style={{ borderColor: `${pal.secondary}55` }}
@@ -587,7 +588,7 @@ export function EventTradingCard({
             }}
             className="flex h-7 items-center justify-center gap-1 rounded-md border text-[10px] font-black uppercase tracking-[0.14em] hover:brightness-110 active:scale-95 transition-all cursor-pointer"
           >
-            <span>&#9658; REGISTER</span>
+            <span>{['team','head'].includes(EVENT_PRICING[ev.slug]?.kind) ? 'Register & Pay' : ev.slug==='closing' ? 'Register free' : 'View status'}</span>
           </button>
         </div>
       </div>
