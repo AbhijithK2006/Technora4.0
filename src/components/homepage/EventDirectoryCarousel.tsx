@@ -229,8 +229,8 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     description:
       'Explore core quantum concepts, qubits, and emerging computational workflows in a guided workshop.',
     prizeLabel: 'FEE',
-    prizeValue: 'Pending',
-    format: 'Workshop',
+    prizeValue: '₹50',
+    format: 'Solo',
     icon: 'terminal',
     guidelines: [
       'Hands-on guided session covering qubits, quantum gates, and circuit simulation.',
@@ -247,8 +247,8 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     description:
       'Learn practical ways to apply AI tools to campaigns, content workflows, and audience growth.',
     prizeLabel: 'SESSION',
-    prizeValue: 'Hands-On',
-    format: 'Workshop',
+    prizeValue: '₹50',
+    format: 'Solo',
     icon: 'terminal',
     guidelines: [
       'Interactive workshop covering AI copywriting, ad creatives, and analytics workflows.',
@@ -265,8 +265,8 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     description:
       'Get an applied overview of market mechanics, chart reading, and risk awareness.',
     prizeLabel: 'SESSION',
-    prizeValue: 'Hands-On',
-    format: 'Workshop',
+    prizeValue: '₹50',
+    format: 'Solo',
     icon: 'terminal',
     guidelines: [
       'Practical introduction to equities, candlestick basics, and risk management.',
@@ -282,9 +282,9 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     title: 'TECH STALLS & EXPO',
     description:
       'Browse interactive demos, student projects, and exhibitor showcases across the venue.',
-    prizeLabel: 'ACCESS',
-    prizeValue: 'All Passes',
-    format: 'Open',
+    prizeLabel: 'FEE',
+    prizeValue: '₹5,000',
+    format: 'Stall',
     icon: 'spark',
     guidelines: [
       'Open across both festival days for all visitors and participants.',
