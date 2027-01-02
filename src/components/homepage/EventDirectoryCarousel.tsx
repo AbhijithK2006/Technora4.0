@@ -7,6 +7,7 @@ import { TechnoraPixelMascot } from './TechnoraIcons';
 import { EventArtwork, getEventPalette } from './EventArtwork';
 
 export interface EventDirectoryItem {
+  slug: string;
   category: string;
   badge: string;
   title: string;
@@ -26,6 +27,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '01 · TECHNICAL COMPETITIONS',
     badge: 'COMPETITION',
+    slug: 'hackathon',
     title: 'HACKATHON',
     contacts: [
       { name: 'Binyamin', phone: '+91 85909 20619' },
@@ -50,6 +52,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '01 · TECHNICAL COMPETITIONS',
     badge: 'COMPETITION',
+    slug: 'paper-presentation',
     title: 'PAPER PRESENTATION',
     contacts: [{ name: 'Inziya', phone: '+91 884 832 7230' }],
     description:
@@ -69,6 +72,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '01 · TECHNICAL COMPETITIONS',
     badge: 'COMPETITION',
+    slug: 'prompt-challenge',
     title: 'PROMPT CHALLENGE',
     contacts: [{ name: 'Raneem KM', phone: '+91 62385 36680' }],
     description:
@@ -89,6 +93,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '01 · TECHNICAL COMPETITIONS',
     badge: 'COMPETITION',
+    slug: 'quiz',
     title: 'QUIZ',
     contacts: [{ name: 'Finziya', phone: '+91 99611 91088' }],
     description:
@@ -109,6 +114,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '02 · EXPERIENCE & GAMING',
     badge: 'EXPERIENCE',
+    slug: 'treasure-hunt',
     title: 'TREASURE HUNT',
     description:
       'Follow clues, solve riddles, and race across campus checkpoints to crack the final mystery first.',
@@ -128,6 +134,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '02 · EXPERIENCE & GAMING',
     badge: 'EXPERIENCE',
+    slug: 'escape-room',
     title: 'ESCAPE ROOM',
     description:
       'Collaborate against the clock to decode puzzles, unlock clues, and break out of a themed challenge room.',
@@ -147,6 +154,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '02 · EXPERIENCE & GAMING',
     badge: 'GAMING',
+    slug: 'mini-militia',
     title: 'MINI MILITIA',
     entryFee: '₹150 per team',
     description:
@@ -167,6 +175,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '02 · EXPERIENCE & GAMING',
     badge: 'GAMING',
+    slug: 'efootball',
     title: 'eFOOTBALL',
     entryFee: '₹50 per head',
     description:
@@ -187,6 +196,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '02 · EXPERIENCE & GAMING',
     badge: 'GAMING',
+    slug: 'pubg',
     title: 'PUBG',
     entryFee: '₹50 per head',
     description:
@@ -207,6 +217,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '02 · EXPERIENCE & GAMING',
     badge: 'GAMING',
+    slug: 'game-center',
     title: 'GAME CENTER',
     description:
       'Drop in for casual multiplayer sessions and hands-on gaming between main brackets.',
@@ -224,6 +235,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '03 · CREATE, LEARN & EXPLORE',
     badge: 'COMPETITION',
+    slug: 'spot-video',
     title: 'SPOT VIDEO & VIDEOGRAPHY',
     entryFee: '₹100 per head',
     description:
@@ -244,6 +256,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '03 · CREATE, LEARN & EXPLORE',
     badge: 'WORKSHOP',
+    slug: 'quantum-computing',
     title: 'QUANTUM COMPUTING',
     description:
       'Explore core quantum concepts, qubits, and emerging computational workflows in a guided workshop.',
@@ -261,6 +274,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '03 · CREATE, LEARN & EXPLORE',
     badge: 'WORKSHOP',
+    slug: 'ai-marketing',
     title: 'AI-INTEGRATED DIGITAL MARKETING',
     description:
       'Learn practical ways to apply AI tools to campaigns, content workflows, and audience growth.',
@@ -278,6 +292,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '03 · CREATE, LEARN & EXPLORE',
     badge: 'WORKSHOP',
+    slug: 'stock-trading',
     title: 'STOCK MARKET & TRADING',
     description:
       'Get an applied overview of market mechanics, chart reading, and risk awareness.',
@@ -295,6 +310,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '03 · CREATE, LEARN & EXPLORE',
     badge: 'HIGHLIGHT',
+    slug: 'expo',
     title: 'STALLS',
     description:
       'Set up a stall at TECHNORA 4.0 to showcase your products or projects.',
@@ -568,7 +584,7 @@ export function EventTradingCard({
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
-              onOpenRegister(ev);
+              window.location.assign('https://register.technorafest.com/register?event=' + encodeURIComponent(ev.slug));
             }}
             style={{
               borderColor: pal.accent,
@@ -694,7 +710,7 @@ export function EventGuidelinesModal({
           </button>
           <button
             type="button"
-            onClick={() => setTab('register')}
+            onClick={() => window.location.assign('https://register.technorafest.com/register?event=' + encodeURIComponent(event.slug))}
             className={`border-2 py-2 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
               tab === 'register'
                 ? 'border-[#cbf838] bg-[#cbf838] text-[#17003a]'
@@ -826,7 +842,7 @@ export function EventGuidelinesModal({
         <div className="shrink-0 mt-4 flex flex-wrap items-center justify-end gap-3 border-t border-[#5c388f]/60 pt-3.5">
           <button
             type="button"
-            onClick={() => setTab(tab === 'guidelines' ? 'register' : 'guidelines')}
+            onClick={() => window.location.assign('https://register.technorafest.com/register?event=' + encodeURIComponent(event.slug))}
             className="border-2 border-[#cbf838] bg-[#cbf838] px-5 py-2 text-xs font-bold uppercase tracking-wider text-[#17003a] hover:bg-white transition-colors cursor-pointer"
             style={{ fontFamily: 'var(--font-secondary)' }}
           >
