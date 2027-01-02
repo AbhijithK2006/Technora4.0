@@ -8,6 +8,7 @@ The `integration-0.1` branch contains the public registration route, free/team b
 - Idempotent retries, hashed pass tokens and one-time check-in support
 - Website event details can be updated by the Control app after its migration is applied
 - Paid events display a closed status until a gateway is configured
+- Event pricing is calculated from the approved event list; the UPI intent endpoint keeps the UPI address server-side and shows only the approved account details
 - The existing game, leaderboard and Neon queries are unchanged
 
 ## Production setup
@@ -18,7 +19,7 @@ The `integration-0.1` branch contains the public registration route, free/team b
 4. Apply the Control app migration and configure `VITE_WEB_REGISTRATION=true` in the Control preview. Confirm the staff roster and event scopes.
 5. Map each public listing to its approved Control event. Confirm fee, team size, deadline, venue, capacity and whether the listing is free, paid, closed or pass-only.
 6. Run the local test suite and then repeat the same cases in staging. Test duplicate submissions, concurrent last seats, stale settings, invalid passes and repeat scans.
-7. Keep paid mode closed. SAFI checkout, signed callbacks, refunds and finance reconciliation require the college's gateway specification and credentials.
+7. Configure `REGISTRATION_UPI_ID` with the official UPI address from the supplied SBI QR. Do not put it in a `NEXT_PUBLIC_*` variable. Keep finance approval/manual audit in place: a UPI launch is not proof of payment, and passes must not be issued until the reference and amount are verified.
 
 ## Release boundary
 

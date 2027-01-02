@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { Pool } from "pg";
 import { z } from "zod";
+import { EVENT_PRICING } from "@/lib/eventPricing";
 
 let pool: Pool | undefined;
 function database() {
@@ -47,7 +48,8 @@ export async function GET(request: Request) {
       "select festival.catalog() -> $1::text as listing",
       [slug],
     );
-    return reply(rows[0].listing);
+    const listing = rows[0].listing;
+    return reply(listing ? { ...listing, pricing: EVENT_PRICING[slug] ?? { kind: "unpriced", label: "Fee to be announced" } } : listing);
   } catch {
     return unavailable();
   }

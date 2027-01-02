@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { EventDirectoryItem } from "../homepage/EventDirectoryCarousel";
+import { eventTotal, EVENT_PRICING, type PricingRule } from "@/lib/eventPricing";
 type Listing = {
   mode: "free" | "paid" | "full" | "closed" | "pass";
   version: string;
@@ -12,6 +13,7 @@ type Listing = {
   remaining: number;
   min: number;
   max: number;
+  pricing?: PricingRule;
 };
 type Pass = { name: string; token: string };
 const input =
@@ -150,6 +152,14 @@ export default function Booking({
       </div>
     );
   const max = Math.min(listing.remaining, listing.max);
+  const pricing = listing.pricing ?? EVENT_PRICING[event.slug];
+  const amount = eventTotal(event.slug, size);
+  async function openUpi() {
+    const response = await fetch(`/api/payment/intent?event=${encodeURIComponent(event.slug)}&people=${size}`);
+    const result = await response.json();
+    if (response.ok && result.uri) window.location.href = result.uri;
+    else setError("UPI payment is not configured yet. Please use the manual-audit instructions.");
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (submitting.current) return;
@@ -222,6 +232,16 @@ export default function Booking({
         </strong>
         {listing.note && <p>{listing.note}</p>}
         <p>{[listing.date, listing.venue].filter(Boolean).join(" · ")}</p>
+        {pricing && pricing.kind !== "unpriced" && (
+          <div className="mt-3 border border-[#cbf838]/50 bg-[#17003a] p-3">
+            <p className="font-bold text-[#cbf838]">Payment</p>
+            <p>{pricing.label}</p>
+            {pricing.kind !== "free" && <p className="mt-1 text-lg font-bold">Team total: ₹{amount.toLocaleString("en-IN")}</p>}
+            {pricing.kind !== "free" && <button type="button" className={`${button} mt-2`} onClick={openUpi}>Pay with UPI apps</button>}
+            <p className="mt-2 text-xs text-white/75">Payee: SAFI INSTITUTE OF ADVANCED STUDY. After payment, submit the transaction reference to finance for manual verification. No mobile number is displayed.</p>
+            <div className="mt-2 text-xs text-white/80">Account name: SAFI INSTITUTE OF ADVANCED STUDY<br />Account number: 67005154834<br />IFSC: SBIN0070859<br />Branch: SBI Ramanattukara Town Branch</div>
+          </div>
+        )}
         {listing.mode === "free" && (
           <p>
             {listing.remaining} seats left · Closes{" "}
