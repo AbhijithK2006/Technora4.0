@@ -18,6 +18,7 @@ export interface EventDirectoryItem {
   format: string;
   icon: 'trophy' | 'chest' | 'gamepad' | 'terminal' | 'spark';
   guidelines: string[];
+  contacts?: { name: string; phone: string }[];
 }
 
 export const EVENT_DIRECTORY: EventDirectoryItem[] = [
@@ -25,8 +26,13 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     category: '01 · TECHNICAL COMPETITIONS',
     badge: 'COMPETITION',
     title: 'HACKATHON',
+    contacts: [
+      { name: 'Binyamin', phone: '+91 85909 20619' },
+      { name: 'Sachu Shine', phone: '+91 62380 49699' },
+      { name: 'Ajsal', phone: '+91 80756 31859' },
+    ],
     description:
-      'Build practical, innovative solutions under pressure and pitch your working prototype against competing teams.',
+      'Build innovative Robotics and IoT solutions under pressure and pitch your working prototype against competing teams.',
     prizeLabel: 'TOTAL PRIZE POOL',
     prizeValue: '₹70,000',
     firstPrize: 50000,
@@ -35,7 +41,6 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     icon: 'trophy',
     guidelines: [
       'Teams of 2–4 students from any recognized college; valid college ID card is mandatory.',
-      'Problem statements are revealed at kick-off; all code and prototypes must be built during the event.',
       'Participants must bring their own laptops, chargers, and required hardware accessories.',
       'Judging evaluates innovation, technical execution, usability, and final pitch clarity.',
     ],
@@ -428,6 +433,28 @@ export function EventTradingCard({
 }) {
   const pal = getEventPalette(ev.title, ev.category);
 
+  if (ev.title === 'HACKATHON') {
+    return (
+      <button
+        type="button"
+        onClick={onCardClick ?? (() => onOpenDetails(ev))}
+        aria-label="Robotics and IoT Hackathon details and registration"
+        data-event-poster
+        className={fitStage ? 'flex min-h-0 flex-1 items-center justify-center p-1' : 'block w-full'}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/events/hackathon-poster.jpeg"
+          alt="Robotics and IoT Hackathon, January 11–12, 2027 at SAFI Institute"
+          width={1131}
+          height={1600}
+          draggable={false}
+          className="h-auto max-h-full w-auto max-w-full cursor-pointer object-contain outline-2 outline-[#67f4de]"
+        />
+      </button>
+    );
+  }
+
   return (
     <div
       onClick={onCardClick}
@@ -724,6 +751,26 @@ export function EventGuidelinesModal({
                   ))}
                 </ul>
               </div>
+              {event.contacts && (
+                <section className="mt-4" style={{ fontFamily: 'var(--font-secondary)' }}>
+                  <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-[#cbf838]">
+                    Contact details
+                  </h3>
+                  <ul className="mt-2.5 divide-y divide-[#5c388f]/45 border border-[#5c388f]/45 bg-[#0c0420]/80">
+                    {event.contacts.map(({ name, phone }) => (
+                      <li key={phone}>
+                        <a
+                          href={'tel:' + phone.replace(/\s/g, '')}
+                          className="flex flex-wrap justify-between gap-x-3 px-3 py-3 text-xs text-white hover:bg-white/5 sm:text-sm"
+                        >
+                          <span>{name}</span>
+                          <span className="whitespace-nowrap text-[#cbf838] underline underline-offset-2">{phone}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </>
           ) : (
             <div className="flex h-full flex-col items-center justify-center border border-[#cbf838]/45 bg-[#0c0420]/90 p-5 text-center">
@@ -974,7 +1021,7 @@ export function EventDirectoryCarousel({
       if (touch) finish(touch.clientX, touch.clientY);
     };
     const mouseDown = (event: MouseEvent) => {
-      if (event.button !== 0 || (event.target instanceof Element && event.target.closest('button, a'))) return;
+      if (event.button !== 0 || (event.target instanceof Element && event.target.closest('button:not([data-event-poster]), a'))) return;
       begin(event.clientX, event.clientY);
     };
     const mouseMove = (event: MouseEvent) => {

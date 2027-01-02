@@ -54,7 +54,7 @@ export function getEventPalette(title: string, category?: string): CardPalette {
 }
 
 const EVENT_PHOTOS: Record<string, string> = {
-  HACKATHON: '/images/events/hackathon.jpg',
+  HACKATHON: '/images/events/hackathon-poster.jpeg',
   'PAPER PRESENTATION': '/images/events/paper-presentation.jpg',
   'PROMPT CHALLENGE': '/images/events/prompt-challenge.jpg',
   QUIZ: '/images/events/quiz.jpg',
