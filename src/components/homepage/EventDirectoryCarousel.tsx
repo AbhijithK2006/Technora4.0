@@ -16,6 +16,7 @@ export interface EventDirectoryItem {
   firstPrize?: number;
   secondPrize?: number;
   format: string;
+  entryFee?: string;
   icon: 'trophy' | 'chest' | 'gamepad' | 'terminal' | 'spark';
   guidelines: string[];
   contacts?: { name: string; phone: string }[];
@@ -114,7 +115,8 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     prizeLabel: 'TOTAL PRIZE POOL',
     prizeValue: '₹10,000',
     firstPrize: 10000,
-    format: 'Squad',
+    format: 'Team of 4',
+    entryFee: '₹200 per head',
     icon: 'chest',
     guidelines: [
       'Squads of 4 participants; all members must stay together at checkpoints.',
@@ -132,7 +134,8 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     prizeLabel: 'TOTAL PRIZE POOL',
     prizeValue: '₹5,000',
     firstPrize: 5000,
-    format: 'Squad',
+    format: 'Team of 3–4',
+    entryFee: '₹100 per head',
     icon: 'chest',
     guidelines: [
       'Squads of 3–4 players enter timed mystery rooms in scheduled slots.',
@@ -145,13 +148,14 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     category: '02 · EXPERIENCE & GAMING',
     badge: 'GAMING',
     title: 'MINI MILITIA',
+    entryFee: '₹150 per team',
     description:
       'Jump into high-intensity arena matches and outmaneuver rivals for top-bracket placement.',
     prizeLabel: 'TOTAL PRIZE POOL',
     prizeValue: '₹3,000',
     firstPrize: 2000,
     secondPrize: 1000,
-    format: 'Squad',
+    format: 'Team of 3',
     icon: 'gamepad',
     guidelines: [
       'Squad knockout bracket; bring your own fully charged mobile devices.',
@@ -164,6 +168,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     category: '02 · EXPERIENCE & GAMING',
     badge: 'GAMING',
     title: 'eFOOTBALL',
+    entryFee: '₹50 per head',
     description:
       'Compete head-to-head on the virtual pitch with tactical play, quick reactions, and match control.',
     prizeLabel: 'TOTAL PRIZE POOL',
@@ -183,6 +188,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     category: '02 · EXPERIENCE & GAMING',
     badge: 'GAMING',
     title: 'PUBG',
+    entryFee: '₹50 per head',
     description:
       'Drop in, manage resources, and survive to the final circle in squad or solo tournament rounds.',
     prizeLabel: 'TOTAL PRIZE POOL',
@@ -219,6 +225,7 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     category: '03 · CREATE, LEARN & EXPLORE',
     badge: 'COMPETITION',
     title: 'SPOT VIDEO & VIDEOGRAPHY',
+    entryFee: '₹100 per head',
     description:
       'Capture, frame, and edit compelling on-spot footage that tells a story from the festival floor.',
     prizeLabel: 'TOTAL PRIZE POOL',
@@ -254,11 +261,11 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '03 · CREATE, LEARN & EXPLORE',
     badge: 'WORKSHOP',
-    title: 'AI DIGITAL MARKETING',
+    title: 'AI-INTEGRATED DIGITAL MARKETING',
     description:
       'Learn practical ways to apply AI tools to campaigns, content workflows, and audience growth.',
-    prizeLabel: 'SESSION',
-    prizeValue: 'Hands-On',
+    prizeLabel: 'AVAILABILITY',
+    prizeValue: 'Limited seats',
     format: 'Workshop',
     icon: 'terminal',
     guidelines: [
@@ -274,8 +281,8 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
     title: 'STOCK MARKET & TRADING',
     description:
       'Get an applied overview of market mechanics, chart reading, and risk awareness.',
-    prizeLabel: 'SESSION',
-    prizeValue: 'Hands-On',
+    prizeLabel: 'AVAILABILITY',
+    prizeValue: 'Limited seats',
     format: 'Workshop',
     icon: 'terminal',
     guidelines: [
@@ -288,18 +295,17 @@ export const EVENT_DIRECTORY: EventDirectoryItem[] = [
   {
     category: '03 · CREATE, LEARN & EXPLORE',
     badge: 'HIGHLIGHT',
-    title: 'TECH STALLS & EXPO',
+    title: 'STALLS',
     description:
-      'Browse interactive demos, student projects, and exhibitor showcases across the venue.',
-    prizeLabel: 'ACCESS',
-    prizeValue: 'All Passes',
-    format: 'Open',
+      'Set up a stall at TECHNORA 4.0 to showcase your products or projects.',
+    prizeLabel: 'BOOKING',
+    prizeValue: 'Enquire now',
+    format: 'Exhibitor',
+    contacts: [{ name: 'Technora', phone: '+91 73062 31975' }],
     icon: 'spark',
     guidelines: [
-      'Open across both festival days for all visitors and participants.',
-      'Explore hardware builds, AI demos, and student innovation booths.',
-      'Respect exhibitor prototypes and follow demo instructions at each booth.',
-      'Vote for your favorite student showcase at the expo desk.',
+      'Contact the organisers for stall availability and fees.',
+      'The event takes place on 11–12 January 2027 at SAFI Institute, Vazhayur.',
     ],
   },
 ];
@@ -427,6 +433,17 @@ const EVENT_POSTERS: Record<string, string> = {
   'PAPER PRESENTATION': '/images/events/paper-presentation.webp',
   'PROMPT CHALLENGE': '/images/events/prompt-challenge.webp',
   QUIZ: '/images/events/quiz.webp',
+  'ESCAPE ROOM': '/images/events/escape-room.webp',
+  'TREASURE HUNT': '/images/events/treasure-hunt.webp',
+  'GAME CENTER': '/images/events/game-center.webp',
+  eFOOTBALL: '/images/events/efootball.webp',
+  PUBG: '/images/events/pubg.webp',
+  'MINI MILITIA': '/images/events/mini-militia.webp',
+  'QUANTUM COMPUTING': '/images/events/quantum-computing.webp',
+  'AI-INTEGRATED DIGITAL MARKETING': '/images/events/ai-digital-marketing.webp',
+  'STOCK MARKET & TRADING': '/images/events/stock-market.webp',
+  'SPOT VIDEO & VIDEOGRAPHY': '/images/events/spot-video.webp',
+  STALLS: '/images/events/tech-stalls.webp',
 };
 
 export function EventTradingCard({
@@ -457,6 +474,7 @@ export function EventTradingCard({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={poster}
+          loading="lazy"
           alt={`${ev.title} event poster`}
           width={1200}
           height={1697}
@@ -637,7 +655,7 @@ export function EventGuidelinesModal({
               {event.badge}
             </span>
             <h3
-              className="mt-1.5 text-xl sm:text-2xl font-black uppercase tracking-tight text-white"
+              className="mt-1.5 text-xl sm:text-2xl font-black uppercase tracking-tight text-white [overflow-wrap:anywhere]"
               style={{ fontFamily: 'var(--font-pixel)' }}
             >
               {event.title}
@@ -695,6 +713,11 @@ export function EventGuidelinesModal({
               <p className="text-xs sm:text-sm leading-relaxed text-white/85">
                 {event.description}
               </p>
+              {event.entryFee && (
+                <p className="mt-2 text-sm font-bold text-[#cbf838]">
+                  Entry fee · {event.entryFee}
+                </p>
+              )}
 
               {event.firstPrize !== undefined ? (
                 <>
